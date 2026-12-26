@@ -266,7 +266,7 @@ export function Practice({ script, section, onUpdate }: PracticeProps) {
       {!microphone.supported && section.entries.some(isDialogue) && (
         <p className="muted">この環境ではマイク録音を利用できません。音声ファイルは登録できます。</p>
       )}
-      <ol className="sections">
+      <ol className="script-page" role="list">
         {section.entries.map((entry) => {
           if (!isDialogue(entry)) {
             return (
@@ -285,9 +285,9 @@ export function Practice({ script, section, onUpdate }: PracticeProps) {
           const playing = playingId === entry.id
           const capture = microphone.capture?.dialogueId === entry.id ? microphone.capture : null
           return (
-            <li key={entry.id} className={playing ? 'panel section is-playing' : 'panel section'}>
+            <li key={entry.id} className={playing ? 'dialogue is-playing' : 'dialogue'}>
               <h3>
-                セリフ {number}
+                <span className="dialogue-number">セリフ {number}</span>
                 {speaker && <span className="speaker">{speaker}</span>}
               </h3>
               <p className={hidden ? 'passage hidden-passage' : 'passage'}>
