@@ -246,11 +246,11 @@ export function Practice({ script, section, onUpdate }: PracticeProps) {
           <button type="button" aria-pressed={hidden} disabled={!section.entries.some(isDialogue)}
             onClick={() => setHidden(!hidden)}>{hidden ? 'セリフを表示' : 'セリフを隠す'}</button>
         </div>
-        <p className="muted playback-note" role="status">
-          {playbackStatus || (speechSupported
-            ? 'このセクション内を台本順に再生し、音声未登録のセリフは読み上げます。'
-            : 'このブラウザでは読み上げを利用できないため、このセクション内の登録済み音声を再生します。')}
-        </p>
+        {(playbackStatus || !speechSupported) && (
+          <p className="muted playback-note" role="status">
+            {playbackStatus || 'このブラウザでは読み上げを利用できないため、このセクション内の登録済み音声を再生します。'}
+          </p>
+        )}
       </section>
 
       <audio ref={player} onEnded={() => {
