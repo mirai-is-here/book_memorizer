@@ -1,0 +1,220 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import { addScript, listScripts, parseScript, type Script } from './library'
+import { Practice } from './Practice'
+import { ScriptOverview } from './ScriptOverview'
+import { ScriptImport } from './ScriptImport'
+import { readRoute, scriptHref } from './routes'
+
+const sampleId = 'sample:until-the-rain-stops'
+const loadSample = import.meta.env.MODE === 'development'
+  ? () => import('./samples/until-the-rain-stops.txt?raw')
+  : undefined
+
+interface ScriptFormProps {
+  onCreate: (script: Script) => void
+}
+
+function ScriptForm({ onCreate }: ScriptFormProps) {
+  const [title, setTitle] = useState('')
+  const [body, setBody] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const sections = parseScript(body)
+  const entries = sections.flatMap((section) => section.entries)
+  const dialogueCount = entries.filter(({ kind }) => kind === 'dialogue').length
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (saving || !title.trim() || !sections.length) return
+
+    setSaving(true)
+    setError('')
+    try {
+      onCreate(await addScript(title.trim(), sections))
+    } catch {
+      setError('台本を保存できませんでした。ブラウザの保存設定や空き容量を確認してください。')
+      setSaving(false)
+    }
+  }
+
+  return (
+    <section className="panel editor" aria-labelledby="editor-title">
+      <h2 id="editor-title">新しい台本</h2>
+      <p className="muted" id="script-format">
+        セクションは「## 見出し」で区切ります。セリフは1行ずつ「役名：セリフ」、ト書きは「（動きや場面の説明）」と入力してください。
+      </p>
+      <form onSubmit={submit}>
+        <label htmlFor="script-title">台本のタイトル</label>
+        <input
+          id="script-title" type="text" value={title} onChange={(event) => setTitle(event.target.value)}
+          placeholder="例：発表の練習" required disabled={saving}
+        />
+        <label htmlFor="script-body">本文</label>
+        <textarea
+          id="script-body" value={body} onChange={(event) => setBody(event.target.value)}
+          placeholder={'## 登場\n（舞台上手から葵が入る）\n葵：待たせてごめん。\n蓮：ちょうど今、着いたところ。\n\n## 出発\n蓮：そろそろ行こうか。\n葵：うん、行こう。'}
+          rows={8} required disabled={saving} aria-describedby="script-format section-count"
+        />
+        <div className="form-footer">
+          <span className="muted" id="section-count">
+            {sections.length} セクション ・ セリフ {dialogueCount} 件 ・ ト書き {entries.length - dialogueCount} 件
+          </span>
+          <div className="actions">
+            <a className="button-link" href="#/">キャンセル</a>
+            <button className="primary" disabled={saving || !title.trim() || !sections.length}>
+              {saving ? '保存中…' : '台本を保存'}
+            </button>
+          </div>
+        </div>
+        {error && <p className="error" role="alert">{error}</p>}
+      </form>
+    </section>
+  )
+}
+
+export function App() {
+  const [scripts, setScripts] = useState<Script[] | null>(null)
+  const [route, setRoute] = useState(readRoute)
+  const [openingSample, setOpeningSample] = useState(false)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    const onHashChange = () => setRoute(readRoute())
+    window.addEventListener('hashchange', onHashChange)
+    return () => window.removeEventListener('hashchange', onHashChange)
+  }, [])
+
+  useEffect(() => {
+    let active = true
+    listScripts().then((items) => {
+      if (active) setScripts(items)
+    }).catch(() => {
+      if (active) setError('台本を読み込めませんでした。ブラウザの保存設定をご確認ください。')
+    })
+    return () => { active = false }
+  }, [])
+
+  const script = route.page === 'script' ? scripts?.find(({ id }) => id === route.scriptId) : undefined
+  const sectionId = route.page === 'script' ? route.sectionId : undefined
+  const section = script?.sections.find(({ id }) => id === sectionId)
+  const missing = route.page === 'missing' || (route.page === 'script' && (!script || (sectionId && !section)))
+
+  function updateScript(script: Script) {
+    setScripts((items) => items?.some(({ id }) => id === script.id)
+      ? items.map((item) => item.id === script.id ? script : item)
+      : [script, ...(items ?? [])])
+  }
+
+  function openScript(script: Script) {
+    updateScript(script)
+    window.location.hash = scriptHref(script.id)
+  }
+
+  async function openSample() {
+    if (!loadSample || !scripts || openingSample) return
+    setError('')
+    setOpeningSample(true)
+    try {
+      const { default: sampleText } = await loadSample()
+      const sample = await addScript('雨が止むまで', parseScript(sampleText), {
+        savedId: sampleId,
+        setting: '雨の夕方、閉館間際の小さな図書館。受付の凪と、傘を探しに来た透が登場します。',
+      })
+      openScript(sample)
+    } catch {
+      setError('サンプル台本を保存できませんでした。ブラウザの保存設定や空き容量を確認してください。')
+    } finally {
+      setOpeningSample(false)
+    }
+  }
+
+  return (
+    <>
+      <header className="site-header">
+        <div className="header-inner">
+          <span className="brand-icon" aria-hidden="true">文</span>
+          <h1>台本暗記アプリ</h1>
+        </div>
+      </header>
+      <main className={script ? 'layout' : 'layout layout-wide'}>
+        {script && (
+          <aside className="panel library" aria-label="台本内のナビゲーション">
+            <nav aria-label="台本">
+              <ul className="script-list">
+                <li><a href="#/">← 台本一覧</a></li>
+                <li>
+                  <a href={scriptHref(script.id)} aria-current={!sectionId ? 'page' : undefined}>
+                    <strong>{script.title}</strong>
+                    <span>登場人物・暗記進捗</span>
+                  </a>
+                </li>
+              </ul>
+            </nav>
+            <nav aria-labelledby="sections-title" className="section-nav">
+              <h2 id="sections-title">セクション一覧</h2>
+              <ul className="script-list">
+                {script.sections.map((item) => (
+                  <li key={item.id}>
+                    <a href={scriptHref(script.id, item.id)} aria-current={item.id === sectionId ? 'page' : undefined}>
+                      <strong>{item.title}</strong>
+                      {item.memorized && <span>✓ 覚えた</span>}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          </aside>
+        )}
+
+        <div className="workspace">
+          {error && <p className="panel error" role="alert">{error}</p>}
+          {!scripts && !error && <p className="panel" role="status">台本を読み込んでいます…</p>}
+          {scripts && missing && (
+            <section className="panel">
+              <h2>台本またはセクションが見つかりません</h2>
+              <a className="button-link guidance-link" href="#/">台本一覧に戻る</a>
+            </section>
+          )}
+          {scripts && route.page === 'library' && (
+            <section className="panel" aria-labelledby="library-title">
+              <div className="page-heading">
+                <h2 id="library-title">台本一覧</h2>
+                <div className="actions">
+                  {loadSample && (
+                    <button type="button" disabled={openingSample} onClick={() => void openSample()}>
+                      {openingSample ? '読み込み中…' : 'サンプル台本を開く'}
+                    </button>
+                  )}
+                  <a className="button-link primary" href="#/new">＋ 台本を登録</a>
+                </div>
+              </div>
+              {scripts.length ? (
+                <ul className="script-list overview-list">
+                  {scripts.map((item) => (
+                    <li key={item.id}>
+                      <a href={scriptHref(item.id)}>
+                        <strong>{item.title}</strong>
+                        <span>{item.sections.length} セクション ・ {item.sections.filter(({ memorized }) => memorized).length} セクション習得</span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              ) : <p className="muted">登録された台本はありません。</p>}
+              <p className="storage-note">台本・音声・学習記録はこのブラウザに保存されます。</p>
+            </section>
+          )}
+          {scripts && route.page === 'new' && (
+            <>
+              <ScriptImport onCreate={openScript} />
+              <ScriptForm onCreate={openScript} />
+            </>
+          )}
+          {script && !sectionId && <ScriptOverview key={script.id} script={script} onUpdate={updateScript} />}
+          {script && section && (
+            <Practice key={script.id} script={script} section={section} onUpdate={updateScript} />
+          )}
+        </div>
+      </main>
+    </>
+  )
+}
