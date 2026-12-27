@@ -287,6 +287,19 @@ export function updateSetting(scriptId: string, setting: string): Promise<Script
   })
 }
 
+export function applyDialogueReading(script: Script, sectionId: string, dialogueId: string, reading: string): boolean {
+  const entry = script.sections.find(({ id }) => id === sectionId)?.entries.find(({ id }) => id === dialogueId)
+  if (!entry || !isDialogue(entry)) return false
+  const normalized = reading.trim()
+  if (normalized) entry.reading = normalized
+  else delete entry.reading
+  return true
+}
+
+export function updateDialogueReading(scriptId: string, sectionId: string, dialogueId: string, reading: string): Promise<Script> {
+  return updateScript(scriptId, (script) => applyDialogueReading(script, sectionId, dialogueId, reading))
+}
+
 export async function loadRecordings(sections: Dialogue[]): Promise<Map<string, File>> {
   const database = await openDatabase()
   const store = database.transaction('recordings').objectStore('recordings')

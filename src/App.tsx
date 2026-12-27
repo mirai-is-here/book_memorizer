@@ -43,7 +43,7 @@ function ScriptForm({ onCreate }: ScriptFormProps) {
   }
 
   return (
-    <section className="panel editor" aria-labelledby="editor-title">
+    <section className="panel editor page-scroll" aria-labelledby="editor-title" tabIndex={0}>
       <h2 id="editor-title">新しい台本</h2>
       <p className="muted" id="script-format">
         セクションは「## 見出し」で区切ります。セリフは1行ずつ「役名：セリフ」、ト書きは「（動きや場面の説明）」と入力してください。
@@ -60,18 +60,18 @@ function ScriptForm({ onCreate }: ScriptFormProps) {
           placeholder={'## 登場\n（舞台上手から葵が入る）\n葵：待たせてごめん。\n蓮：ちょうど今、着いたところ。\n\n## 出発\n蓮：そろそろ行こうか。\n葵：うん、行こう。'}
           rows={8} required disabled={saving} aria-describedby="script-format section-count"
         />
+        {error && <p className="error" role="alert">{error}</p>}
         <div className="form-footer">
           <span className="muted" id="section-count">
             {sections.length} セクション ・ セリフ {dialogueCount} 件 ・ ト書き {entries.length - dialogueCount} 件
           </span>
-          <div className="actions">
+          <div className="actions decision-actions">
             <a className="button-link" href="#/">キャンセル</a>
             <button className="primary" type="submit" disabled={saving || !title.trim() || !sections.length}>
               {saving ? '保存中…' : '登録'}
             </button>
           </div>
         </div>
-        {error && <p className="error" role="alert">{error}</p>}
       </form>
     </section>
   )
@@ -102,6 +102,7 @@ export function App() {
   const script = route.page === 'script' ? scripts?.find(({ id }) => id === route.scriptId) : undefined
   const sectionId = route.page === 'script' ? route.sectionId : undefined
   const section = script?.sections.find(({ id }) => id === sectionId)
+  const memorizedSections = script?.sections.filter(({ memorized }) => memorized).length ?? 0
   const missing = route.page === 'missing' || (route.page === 'script' && (!script || (sectionId && !section)))
 
   function updateScript(script: Script) {
@@ -163,7 +164,10 @@ export function App() {
                 <li>
                   <a href={scriptHref(script.id)} aria-current={!sectionId ? 'page' : undefined}>
                     <strong>{script.title}</strong>
-                    <span>登場人物・暗記進捗</span>
+                    <progress className="script-progress" aria-label="台本の暗記進捗"
+                      aria-valuetext={`${memorizedSections} / ${script.sections.length} セクション習得`}
+                      value={memorizedSections}
+                      max={Math.max(1, script.sections.length)} />
                   </a>
                 </li>
               </ul>
@@ -189,17 +193,18 @@ export function App() {
           </aside>
         )}
 
-        <div className={script && section ? 'workspace workspace-practice' : 'workspace'}>
+        <div className={script && section ? 'workspace workspace-practice'
+          : script && !sectionId ? 'workspace workspace-overview' : 'workspace'}>
           {error && <p className="panel error" role="alert">{error}</p>}
-          {!scripts && !error && <p className="panel" role="status">台本を読み込んでいます…</p>}
+          {!scripts && !error && <p className="panel page-scroll" role="status">台本を読み込んでいます…</p>}
           {scripts && missing && (
-            <section className="panel">
+            <section className="panel page-scroll" tabIndex={0}>
               <h2>台本またはセクションが見つかりません</h2>
               <a className="button-link guidance-link" href="#/">台本一覧に戻る</a>
             </section>
           )}
           {scripts && route.page === 'library' && (
-            <section className="panel" aria-labelledby="library-title">
+            <section className="panel page-scroll" aria-labelledby="library-title" tabIndex={0}>
               <div className="page-heading">
                 <h2 id="library-title">台本一覧</h2>
                 <div className="actions">

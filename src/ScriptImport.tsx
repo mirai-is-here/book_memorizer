@@ -41,7 +41,7 @@ export function ScriptImport({ onCreate }: { onCreate: (script: Script) => void 
   const names = new Map(document?.characters?.map(({ id, name }) => [id, name]))
 
   return (
-    <section className="panel" aria-labelledby="import-title" aria-busy={busy}>
+    <section className="panel page-scroll" aria-labelledby="import-title" aria-busy={busy} tabIndex={0}>
       <div className="page-heading">
         <h2 id="import-title">Markdown から登録</h2>
         <label className="upload-button">
@@ -87,18 +87,20 @@ export function ScriptImport({ onCreate }: { onCreate: (script: Script) => void 
               ))}
             </section>
           ))}
-          <div className="actions">
-            <button type="button" disabled={busy} onClick={() => { setPreview(null); setError('') }}>選択を取り消す</button>
-            <button className="primary" type="button" disabled={busy} onClick={() => void register()}>
-              {busy ? '保存中…' : '内容を確認して登録'}
-            </button>
-          </div>
         </div>
       )}
       {busy && !preview && <p className="muted" role="status">ファイルを読み込んでいます…</p>}
       {error && <p className="error" role="alert">{error}</p>}
-      <a className="button-link guidance-link" href="#/" aria-disabled={busy}
-        onClick={(event) => { if (busy) event.preventDefault() }}>キャンセル</a>
+      <div className="actions decision-actions guidance-link">
+        <a className="button-link" href="#/" aria-disabled={busy}
+          onClick={(event) => { if (busy) event.preventDefault() }}>キャンセル</a>
+        {preview && <>
+          <button type="button" disabled={busy} onClick={() => { setPreview(null); setError('') }}>選択を取り消す</button>
+          <button className="primary" type="button" disabled={busy} onClick={() => void register()}>
+            {busy ? '保存中…' : '内容を確認して登録'}
+          </button>
+        </>}
+      </div>
     </section>
   )
 }

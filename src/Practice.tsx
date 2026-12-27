@@ -1,12 +1,13 @@
-import { IconCalendarPlus, IconChevronDown, IconChevronUp, IconEye, IconEyeOff, IconMicrophone, IconPlayerPlay, IconPlaylist, IconPlayerStop, IconSquareCheck, IconTrash, IconUpload, IconX } from '@tabler/icons-react'
-import { IconButton, IconHint } from './IconAction'
+import { IconCalendarPlus, IconChevronDown, IconChevronUp, IconEye, IconEyeOff, IconPlayerPlay, IconPlaylist, IconPlayerStop, IconSquareCheck, IconX } from '@tabler/icons-react'
+import { IconButton } from './IconAction'
 import { findScriptMatches } from './scriptSearch'
 import { formatDialogueNumber } from './scriptNumbers'
-import { ScrollArea } from '@mantine/core'
+import { Modal, ScrollArea, Textarea } from '@mantine/core'
 import { Virtuoso, type VirtuosoHandle } from 'react-virtuoso'
 import { forwardRef, useCallback, useEffect, useMemo, useRef, useState, type HTMLAttributes } from 'react'
-import { deleteRecording, isDialogue, loadRecordings, saveRecording, updateSection, practiceDate, type Script, type ScriptEntry, type Section } from './library'
+import { deleteRecording, isDialogue, loadRecordings, saveRecording, updateSection, updateDialogueReading, practiceDate, type Script, type ScriptEntry, type Section } from './library'
 import { useDialogueRecorder } from './useDialogueRecorder'
+import { DialogueMenu, focusDialogueMenu } from './DialogueMenu'
 
 const VirtualList = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>((props, ref) => (
   <div {...props} ref={ref} style={{ ...props.style, paddingBottom: '30dvh' }}
@@ -60,6 +61,8 @@ export function Practice({ script, section, onUpdate }: PracticeProps) {
   const [saving, setSaving] = useState(false)
   const [hidden, setHidden] = useState(false)
   const [error, setError] = useState('')
+  const [readingEditor, setReadingEditor] = useState<{ id: string; sectionId: string; number: string; text: string; reading: string } | null>(null)
+  const [readingError, setReadingError] = useState('')
   const [playingId, setPlayingId] = useState<string | null>(null)
   const [continuousPlayback, setContinuousPlayback] = useState(false)
   const [playbackRate, setPlaybackRate] = useState(1)
@@ -69,7 +72,10 @@ export function Practice({ script, section, onUpdate }: PracticeProps) {
   const virtualizer = useRef<VirtuosoHandle>(null)
   const player = useRef<HTMLAudioElement>(null)
   const playback = useRef<Playback | null>(null)
+  const recordingControls = useRef<HTMLDivElement>(null)
+  const previousRecordingId = useRef<string | null>(null)
   const microphone = useDialogueRecorder(section.id, storeAudio, setError)
+  const recordingId = microphone.capture?.dialogueId
   const speechSupported = typeof window.speechSynthesis?.speak === 'function'
     && typeof SpeechSynthesisUtterance === 'function'
 
@@ -133,6 +139,16 @@ export function Practice({ script, section, onUpdate }: PracticeProps) {
   }, [])
 
   useEffect(() => {
+    const previousId = previousRecordingId.current
+    previousRecordingId.current = recordingId ?? null
+    const frame = requestAnimationFrame(() => {
+      if (recordingId) recordingControls.current?.focus()
+      else if (previousId) focusDialogueMenu(viewport, previousId)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [recordingId, viewport])
+
+  useEffect(() => {
     if (playback.current && playback.current.sectionId !== section.id) {
       stopPlayback()
     }
@@ -141,6 +157,8 @@ export function Practice({ script, section, onUpdate }: PracticeProps) {
   useEffect(() => {
     setSearchQuery('')
     setSearchTargetId(null)
+    setReadingEditor(null)
+    setReadingError('')
   }, [section.id])
 
   useEffect(() => {
@@ -285,6 +303,7 @@ export function Practice({ script, section, onUpdate }: PracticeProps) {
       setError('音声を保存できませんでした。ブラウザの空き容量を確認してください。')
     } finally {
       setSaving(false)
+      requestAnimationFrame(() => focusDialogueMenu(viewport, dialogueId))
     }
   }
 
@@ -306,6 +325,38 @@ export function Practice({ script, section, onUpdate }: PracticeProps) {
       setError('登録音声を削除できませんでした。もう一度お試しください。')
     } finally {
       setSaving(false)
+      requestAnimationFrame(() => focusDialogueMenu(viewport, dialogueId))
+    }
+  }
+
+  function closeReadingEditor() {
+    if (saving) return
+    const id = readingEditor?.id
+    setReadingEditor(null)
+    setReadingError('')
+    requestAnimationFrame(() => { if (id) focusDialogueMenu(viewport, id) })
+  }
+
+  async function saveReading(dialogueId: string, targetSectionId: string, reading: string, fromEditor = false) {
+    if (saving || microphone.capture) return
+    setSaving(true)
+    setReadingError('')
+    setError('')
+    try {
+      const updated = await updateDialogueReading(script.id, targetSectionId, dialogueId, reading)
+      stopPlayback()
+      onUpdate(updated)
+      if (fromEditor) {
+        setReadingEditor(null)
+        requestAnimationFrame(() => focusDialogueMenu(viewport, dialogueId))
+      }
+    } catch {
+      const message = '読み方を保存できませんでした。ブラウザの保存設定や空き容量を確認してください。'
+      if (fromEditor) setReadingError(message)
+      else setError(message)
+    } finally {
+      setSaving(false)
+      if (!fromEditor) requestAnimationFrame(() => focusDialogueMenu(viewport, dialogueId))
     }
   }
 
@@ -370,7 +421,7 @@ export function Practice({ script, section, onUpdate }: PracticeProps) {
           <p className="muted">この環境ではマイク録音を利用できません。音声ファイルは登録できます。</p>
         )}
         {microphone.capture && (
-          <div className="panel active-recording" role="region" aria-label="録音操作">
+          <div ref={recordingControls} className="panel active-recording" role="region" aria-label="録音操作" tabIndex={-1}>
             <p role="status">セリフ {entryNumbers.get(microphone.capture.dialogueId) ?? ''} ・ {
               microphone.capture.phase === 'requesting' ? 'マイクの許可を待っています…'
                 : microphone.capture.phase === 'recording' ? '録音中' : '録音を保存中…'
@@ -454,6 +505,24 @@ export function Practice({ script, section, onUpdate }: PracticeProps) {
             itemContent={(index, entry) => renderEntry(entry, index)} />
         )}
       </ScrollArea>
+      <Modal opened={!!readingEditor} onClose={closeReadingEditor} title={`セリフ ${readingEditor?.number ?? ''} の読み方`}
+        returnFocus={false} closeOnEscape={!saving} closeOnClickOutside={!saving} withCloseButton={!saving}
+        transitionProps={{ duration: 0 }}>
+        {readingEditor && <form className="setting-form reading-form" onSubmit={(event) => {
+          event.preventDefault()
+          void saveReading(readingEditor.id, readingEditor.sectionId, readingEditor.reading, true)
+        }}>
+          <div className="reading-source" role="region" aria-label="セリフ本文" tabIndex={0}>{readingEditor.text}</div>
+          <Textarea label="読み方" description="空欄で保存すると読み方を削除します。" data-autofocus
+            autosize minRows={3} maxRows={8} value={readingEditor.reading} disabled={saving}
+            onChange={(event) => setReadingEditor({ ...readingEditor, reading: event.currentTarget.value })} />
+          {readingError && <p className="error" role="alert">{readingError}</p>}
+          <div className="actions decision-actions">
+            <button type="button" disabled={saving} onClick={closeReadingEditor}>キャンセル</button>
+            <button className="primary" type="submit" disabled={saving}>{saving ? '保存中…' : '保存'}</button>
+          </div>
+        </form>}
+      </Modal>
     </>
   )
 
@@ -487,13 +556,6 @@ export function Practice({ script, section, onUpdate }: PracticeProps) {
                     <span className="speaker">{speaker || <span className="visually-hidden">セリフ {number}</span>}</span>
                   </h3>
                   <div className="actions dialogue-actions">
-                    {file && (
-                      <IconButton label={`セリフ ${number} の登録音声を削除`}
-                        disabled={saving || !!microphone.capture}
-                        onClick={() => void removeAudio(entry.id, number)}>
-                        <IconTrash aria-hidden="true" />
-                      </IconButton>
-                    )}
                     <IconButton className="playback-action" label={playing ? `セリフ ${number} を停止` : track?.kind === 'speech' ? `${track.label} を読み上げ` : `${track?.label ?? `セリフ ${number}`} を再生`}
                       disabled={!track || !!microphone.capture} onClick={() => {
                         if (playing) stopPlayback()
@@ -501,29 +563,21 @@ export function Practice({ script, section, onUpdate }: PracticeProps) {
                       }}>
                       {playing ? <IconPlayerStop aria-hidden="true" /> : <IconPlayerPlay aria-hidden="true" />}
                     </IconButton>
-                    <IconHint label={file ? '音声を差し替え' : '音声を登録'}>
-                      <label className="upload-button icon-action">
-                        <IconUpload aria-hidden="true" />
-                        <input type="file" accept="audio/*,.m4a,.webm,.opus" disabled={saving || !recordings || !!microphone.capture}
-                          aria-label={`セリフ ${number} の音声を${file ? '差し替え' : '登録'}`}
-                          onChange={(event) => {
-                            const selected = event.currentTarget.files?.[0]
-                            event.currentTarget.value = ''
-                            if (selected) void upload(entry.id, selected)
-                          }} />
-                      </label>
-                    </IconHint>
-                    {microphone.supported && (
-                      <IconButton label={`セリフ ${number} を${file ? '録音で差し替え' : '録音'}`}
-                        disabled={!recordings || saving || !!microphone.capture}
-                        onClick={() => {
-                          stopPlayback()
-                          setError('')
-                          void microphone.start(entry.id, number)
-                        }}>
-                        <IconMicrophone aria-hidden="true" />
-                      </IconButton>
-                    )}
+                    <DialogueMenu entryId={entry.id} number={number} viewport={viewport}
+                      hasReading={!!entry.reading?.trim()} hasAudio={!!file} disabled={saving || !!microphone.capture}
+                      audioReady={!!recordings} microphoneSupported={microphone.supported}
+                      onEditReading={() => {
+                        setReadingError('')
+                        setReadingEditor({ id: entry.id, sectionId: section.id, number, text: entry.text, reading: entry.reading ?? '' })
+                      }}
+                      onDeleteReading={() => void saveReading(entry.id, section.id, '')}
+                      onUpload={(selected) => void upload(entry.id, selected)}
+                      onDeleteAudio={() => void removeAudio(entry.id, number)}
+                      onRecord={() => {
+                        stopPlayback()
+                        setError('')
+                        void microphone.start(entry.id, number)
+                      }} />
                   </div>
                 </div>
                 <p className="passage">

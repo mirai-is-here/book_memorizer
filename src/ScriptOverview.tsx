@@ -28,7 +28,7 @@ export function ScriptOverview({ script, onUpdate }: ScriptOverviewProps) {
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState('')
-  const memorized = script.sections.filter((section) => section.memorized).length
+  const memorized = script.sections.filter(({ memorized }) => memorized).length
 
   async function saveSetting(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -49,7 +49,7 @@ export function ScriptOverview({ script, onUpdate }: ScriptOverviewProps) {
 
   return (
     <>
-      <section className="panel" aria-labelledby="overview-title">
+      <section className="panel overview-info" aria-labelledby="overview-title" tabIndex={0}>
         <div className="page-heading">
           <h2 id="overview-title">{script.title}</h2>
           <IconButton label="Markdown を書き出す" onClick={() => downloadScript(script)}>
@@ -70,43 +70,47 @@ export function ScriptOverview({ script, onUpdate }: ScriptOverviewProps) {
           </section>
         )}
         <form className="setting-form" onSubmit={saveSetting}>
-          <label htmlFor="stage-setting">台本全体のメモ</label>
+          <label htmlFor="stage-setting">メモ</label>
           <textarea id="stage-setting" rows={4} value={setting} disabled={saving}
             placeholder="時代・場所・登場人物など"
             onChange={(event) => { setSetting(event.currentTarget.value); setSaved(false); setError('') }} />
-          <div className="actions">
+          {error && <p className="error" role="alert">{error}</p>}
+          <div className="actions decision-actions">
+            {saved && <span role="status" className="muted">保存しました。</span>}
             <button disabled={saving || setting.trim() === (script.setting ?? '')}>
               {saving ? '保存中…' : 'メモを保存'}
             </button>
-            {saved && <span role="status" className="muted">保存しました。</span>}
           </div>
-          {error && <p className="error" role="alert">{error}</p>}
         </form>
       </section>
-      <section className="panel" aria-labelledby="progress-title">
-        <h3 id="progress-title">暗記進捗</h3>
-        <div className="progress-row">
-          <progress aria-label="覚えたセクション" value={memorized} max={script.sections.length} />
-          <span>{memorized} / {script.sections.length} セクション習得</span>
+      <section className="panel overview-sections" aria-labelledby="overview-sections-title">
+        <h3 id="overview-sections-title" className="visually-hidden">セクション一覧</h3>
+        <div className="overview-progress">
+          <progress className="script-progress" aria-label="覚えたセクション"
+            aria-valuetext={`${memorized} / ${script.sections.length}`}
+            value={memorized} max={Math.max(1, script.sections.length)} />
+          <span aria-hidden="true">{memorized} / {script.sections.length}</span>
         </div>
-        <ul className="script-list overview-list">
-          {script.sections.map((section) => (
-            <li key={section.id}>
-              <a href={scriptHref(script.id, section.id)}>
-                <span className="section-link-title">
-                  <span className={section.memorized ? 'memorized-status is-memorized' : 'memorized-status'}
-                    role="img" aria-label={section.memorized ? '習得済み' : '未習得'}>
-                    <IconCheck aria-hidden="true" stroke={section.memorized ? 3 : 1.5} />
+        <div className="overview-sections-scroll" role="region" aria-labelledby="overview-sections-title" tabIndex={0}>
+          <ul className="script-list overview-list">
+            {script.sections.map((section) => (
+              <li key={section.id}>
+                <a href={scriptHref(script.id, section.id)}>
+                  <span className="section-link-title">
+                    <span className={section.memorized ? 'memorized-status is-memorized' : 'memorized-status'}
+                      role="img" aria-label={section.memorized ? '習得済み' : '未習得'}>
+                      <IconCheck aria-hidden="true" stroke={section.memorized ? 3 : 1.5} />
+                    </span>
+                    <strong>{section.title}</strong>
                   </span>
-                  <strong>{section.title}</strong>
-                </span>
-                <span>セリフ {section.entries.filter(isDialogue).length} 件 ・ 練習 {section.practiceCount} 回
-                  {section.lastPracticedAt !== null && ` ・ 前回 ${practiceDate.format(section.lastPracticedAt)}`}
-                </span>
-              </a>
-            </li>
-          ))}
-        </ul>
+                  <span>セリフ {section.entries.filter(isDialogue).length} 件 ・ 練習 {section.practiceCount} 回
+                    {section.lastPracticedAt !== null && ` ・ 前回 ${practiceDate.format(section.lastPracticedAt)}`}
+                  </span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
       </section>
     </>
   )
