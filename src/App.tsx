@@ -157,7 +157,7 @@ export function App() {
                   <li key={item.id}>
                     <a href={scriptHref(script.id, item.id)} aria-current={item.id === sectionId ? 'page' : undefined}>
                       <strong>{item.title}</strong>
-                      {item.memorized && <span>✓ 覚えた</span>}
+                      <span className={!item.memorized ? 'reserved-hidden' : undefined}>✓ 覚えた</span>
                     </a>
                   </li>
                 ))}

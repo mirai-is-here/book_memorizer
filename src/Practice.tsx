@@ -243,8 +243,11 @@ export function Practice({ script, section, onUpdate }: PracticeProps) {
           <button className="primary" type="button" disabled={!tracks.size || !!microphone.capture}
             onClick={() => startPlayback([...tracks.values()])}>▶ このセクションを連続再生</button>
           <button type="button" disabled={!playingId} onClick={() => stopPlayback('再生を停止しました。')}>停止</button>
-          <button type="button" aria-pressed={hidden} disabled={!section.entries.some(isDialogue)}
-            onClick={() => setHidden(!hidden)}>{hidden ? 'セリフを表示' : 'セリフを隠す'}</button>
+          <button className="passage-toggle" type="button" aria-pressed={hidden} disabled={!section.entries.some(isDialogue)}
+            onClick={() => setHidden(!hidden)}>
+            <span className={hidden ? 'reserved-hidden' : undefined}>セリフを隠す</span>
+            <span className={!hidden ? 'reserved-hidden' : undefined}>セリフを表示</span>
+          </button>
         </div>
         {(playbackStatus || !speechSupported) && (
           <p className="muted playback-note" role="status">
@@ -271,7 +274,7 @@ export function Practice({ script, section, onUpdate }: PracticeProps) {
           if (!isDialogue(entry)) {
             return (
               <li key={entry.id} className="stage-direction">
-                <span>ト書き</span>
+                <span className="visually-hidden">ト書き</span>
                 <p>{entry.text}</p>
               </li>
             )
@@ -286,12 +289,16 @@ export function Practice({ script, section, onUpdate }: PracticeProps) {
           const capture = microphone.capture?.dialogueId === entry.id ? microphone.capture : null
           return (
             <li key={entry.id} className={playing ? 'dialogue is-playing' : 'dialogue'}>
-              <h3>
-                <span className="dialogue-number">セリフ {number}</span>
+              <h3 className="dialogue-heading">
                 {speaker && <span className="speaker">{speaker}</span>}
+                <span className="dialogue-number">
+                  <span className="visually-hidden">セリフ </span>
+                  {number}
+                </span>
               </h3>
-              <p className={hidden ? 'passage hidden-passage' : 'passage'}>
-                {hidden ? 'セリフを非表示にしています' : entry.text}
+              <p className="passage">
+                <span className={hidden ? 'reserved-hidden' : undefined}>{entry.text}</span>
+                <span className={hidden ? 'hidden-passage' : 'hidden-passage reserved-hidden'}>セリフを非表示にしています</span>
               </p>
               <div className="recording-row">
                 <div className="actions">

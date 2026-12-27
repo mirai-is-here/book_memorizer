@@ -91,9 +91,9 @@ export function ScriptOverview({ script, onUpdate }: ScriptOverviewProps) {
               <a href={scriptHref(script.id, section.id)}>
                 <strong>{section.title}</strong>
                 <span>セリフ {section.entries.filter(isDialogue).length} 件 ・ 練習 {section.practiceCount} 回
-                  {section.memorized && ' ・ 覚えた'}
                   {section.lastPracticedAt !== null && ` ・ 前回 ${practiceDate.format(section.lastPracticedAt)}`}
                 </span>
+                <span className={!section.memorized ? 'reserved-hidden' : undefined}>✓ 覚えた</span>
               </a>
             </li>
           ))}
