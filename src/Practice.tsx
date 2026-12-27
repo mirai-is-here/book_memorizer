@@ -1,4 +1,4 @@
-import { IconChevronDown, IconChevronUp, IconCheckbox, IconDeviceFloppy, IconEye, IconEyeOff, IconMicrophone, IconPlayerPlay, IconPlaylist, IconPlayerStop, IconSquare, IconTrash, IconUpload, IconX } from '@tabler/icons-react'
+import { IconCalendarPlus, IconChevronDown, IconChevronUp, IconEye, IconEyeOff, IconMicrophone, IconPlayerPlay, IconPlaylist, IconPlayerStop, IconSquareCheck, IconTrash, IconUpload, IconX } from '@tabler/icons-react'
 import { IconButton, IconHint } from './IconAction'
 import { findScriptMatches } from './scriptSearch'
 import { ScrollArea } from '@mantine/core'
@@ -23,6 +23,8 @@ type SearchMatch = { entryId: string; index: number }
 type Playback = {
   sectionId: string
   remaining: Track[]
+  track: Track
+  continuous: boolean
 } & ({ kind: 'audio'; url: string } | { kind: 'speech'; utterance: SpeechSynthesisUtterance })
 
 function releaseSource(audio: HTMLAudioElement | null, current: Playback | null) {
@@ -58,7 +60,8 @@ export function Practice({ script, section, onUpdate }: PracticeProps) {
   const [hidden, setHidden] = useState(false)
   const [error, setError] = useState('')
   const [playingId, setPlayingId] = useState<string | null>(null)
-  const [playbackStatus, setPlaybackStatus] = useState('')
+  const [continuousPlayback, setContinuousPlayback] = useState(false)
+  const [playbackRate, setPlaybackRate] = useState(1)
   const [viewport, setViewport] = useState<HTMLDivElement | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [searchTargetId, setSearchTargetId] = useState<string | null>(null)
@@ -116,12 +119,12 @@ export function Practice({ script, section, onUpdate }: PracticeProps) {
   }, [searchQuery, section.entries])
   const selectedMatchIndex = searchMatches.findIndex(({ entryId }) => entryId === searchTargetId)
 
-  const stopPlayback = useCallback((message = '') => {
+  const stopPlayback = useCallback(() => {
     const previous = playback.current
     playback.current = null
     releaseSource(player.current, previous)
     setPlayingId(null)
-    setPlaybackStatus(message)
+    setContinuousPlayback(false)
   }, [])
 
   useEffect(() => {
@@ -136,6 +139,13 @@ export function Practice({ script, section, onUpdate }: PracticeProps) {
   }, [section.id])
 
   useEffect(() => {
+    if (!playingId || !continuousPlayback) return
+    const index = section.entries.findIndex(({ id }) => id === playingId)
+    if (index < 0) return
+    virtualizer.current?.scrollToIndex({ index, align: 'center', behavior: 'smooth' })
+  }, [playingId, continuousPlayback, section.entries])
+
+  useEffect(() => {
     if (!searchMatches.length) {
       if (searchTargetId !== null) setSearchTargetId(null)
       return
@@ -147,20 +157,21 @@ export function Practice({ script, section, onUpdate }: PracticeProps) {
     virtualizer.current?.scrollToIndex({ index: first.index, align: 'center', behavior: 'auto' })
   }, [searchMatches, searchTargetId, selectedMatchIndex])
 
-  function playTracks([track, ...remaining]: Track[]) {
+  function playTracks([track, ...remaining]: Track[], rate = playbackRate, continuous = false) {
     const audio = player.current
     if (!audio || !track || microphone.capture) return
 
     stopPlayback()
     setPlayingId(track.entryId)
+    setContinuousPlayback(continuous)
     if (track.kind === 'speech') {
       const utterance = new SpeechSynthesisUtterance(track.text)
       utterance.lang = 'ja-JP'
+      utterance.rate = rate
       const japanese = window.speechSynthesis.getVoices().filter(({ lang }) => /^ja(?:[-_]|$)/i.test(lang))
       utterance.voice = japanese.find(({ localService }) => localService) ?? japanese[0] ?? null
-      const current: Playback = { kind: 'speech', utterance, sectionId: section.id, remaining }
+      const current: Playback = { kind: 'speech', utterance, sectionId: section.id, remaining, track, continuous }
       playback.current = current
-      setPlaybackStatus(`${track.label} を読み上げ中`)
       utterance.onend = () => { if (playback.current === current) nextTrack() }
       const speechFailed = () => {
         if (playback.current !== current) return
@@ -177,10 +188,10 @@ export function Practice({ script, section, onUpdate }: PracticeProps) {
     }
 
     const url = URL.createObjectURL(track.file)
-    const current: Playback = { kind: 'audio', url, sectionId: section.id, remaining }
+    const current: Playback = { kind: 'audio', url, sectionId: section.id, remaining, track, continuous }
     playback.current = current
     audio.src = url
-    setPlaybackStatus(`${track.label} を再生中`)
+    audio.playbackRate = 1
     void audio.play().catch(() => {
       if (playback.current === current) {
         stopPlayback()
@@ -189,9 +200,16 @@ export function Practice({ script, section, onUpdate }: PracticeProps) {
     })
   }
 
-  function startPlayback(queue: Track[]) {
+  function startPlayback(queue: Track[], continuous = false) {
     setError('')
-    playTracks(queue)
+    playTracks(queue, playbackRate, continuous)
+  }
+
+  function changePlaybackRate(rate: number) {
+    setPlaybackRate(rate)
+    const current = playback.current
+    if (!current || current.kind === 'audio') return
+    playTracks([current.track, ...current.remaining], rate, current.continuous)
   }
 
   function scrollToEntry(match: SearchMatch, behavior: 'auto' | 'smooth' = 'auto') {
@@ -235,9 +253,9 @@ export function Practice({ script, section, onUpdate }: PracticeProps) {
     if (!current) return
 
     if (current.remaining.length) {
-      playTracks(current.remaining)
+      playTracks(current.remaining, playbackRate, current.continuous)
     } else {
-      stopPlayback('再生が終わりました。')
+      stopPlayback()
     }
   }
 
@@ -278,7 +296,7 @@ export function Practice({ script, section, onUpdate }: PracticeProps) {
         next.delete(dialogueId)
         return next
       })
-      stopPlayback('登録音声を削除しました。')
+      stopPlayback()
     } catch {
       setError('登録音声を削除できませんでした。もう一度お試しください。')
     } finally {
@@ -317,17 +335,17 @@ export function Practice({ script, section, onUpdate }: PracticeProps) {
           </p>
           <div className="actions">
             <IconButton label="練習を記録" disabled={saving} onClick={() => void record(section.id, 'practice')}>
-              <IconDeviceFloppy aria-hidden="true" />
+              <IconCalendarPlus aria-hidden="true" />
             </IconButton>
-            <IconButton label="覚えた" disabled={saving} aria-pressed={section.memorized}
+            <IconButton className="memorized-action" label="覚えた" disabled={saving} aria-pressed={section.memorized}
               onClick={() => void record(section.id, 'toggle-memorized')}>
-              {section.memorized ? <IconCheckbox aria-hidden="true" /> : <IconSquare aria-hidden="true" />}
+              <IconSquareCheck aria-hidden="true" stroke={section.memorized ? 2.5 : 1.5} />
             </IconButton>
           </div>
         </div>
-        {(playbackStatus || !speechSupported) && (
+        {!speechSupported && (
           <p className="muted playback-note" role="status">
-            {playbackStatus || 'このブラウザでは読み上げを利用できないため、このセクション内の登録済み音声を再生します。'}
+            このブラウザでは読み上げを利用できないため、このセクション内の登録済み音声を再生します。
           </p>
         )}
       </section>
@@ -392,11 +410,26 @@ export function Practice({ script, section, onUpdate }: PracticeProps) {
           </IconButton>
         </div>
         <div className="actions playback-actions">
+          <label className="playback-speed">
+            速度
+            <select value={playbackRate} aria-label="読み上げ速度" aria-describedby="playback-rate-help"
+              onChange={(event) => changePlaybackRate(Number(event.currentTarget.value))}>
+              <option value={0.5}>0.5×</option>
+              <option value={0.75}>0.75×</option>
+              <option value={1}>1×</option>
+              <option value={1.25}>1.25×</option>
+              <option value={1.5}>1.5×</option>
+              <option value={2}>2×</option>
+            </select>
+          </label>
+          <span className="visually-hidden" id="playback-rate-help">
+            速度はブラウザ読み上げに適用されます。読み上げ中に変更すると現在のセリフを先頭から再開します。登録音声は常に等倍で再生します。
+          </span>
           <IconButton className="playback-action" label="このセクションを連続再生" disabled={!tracks.size || !!microphone.capture}
-            onClick={() => startPlayback([...tracks.values()])}>
+            onClick={() => startPlayback([...tracks.values()], true)}>
             <IconPlaylist aria-hidden="true" />
           </IconButton>
-          <IconButton className="playback-action" label="再生を停止" disabled={!playingId} onClick={() => stopPlayback('再生を停止しました。')}>
+          <IconButton className="playback-action" label="再生を停止" disabled={!playingId} onClick={() => stopPlayback()}>
             <IconPlayerStop aria-hidden="true" />
           </IconButton>
           <IconButton label={hidden ? 'セリフを表示' : 'セリフを隠す'} disabled={!section.entries.some(isDialogue)}

@@ -1,11 +1,12 @@
 type Route =
-  | { page: 'library' | 'new' | 'missing' }
+  | { page: 'library' | 'new' | 'import' | 'missing' }
   | { page: 'script'; scriptId: string; sectionId?: string }
 
 export function readRoute(): Route {
   const hash = window.location.hash
   if (!hash || hash === '#/') return { page: 'library' }
   if (hash === '#/new') return { page: 'new' }
+  if (hash === '#/import' || hash === '#/new/import') return { page: 'import' }
 
   const match = hash.match(/^#\/scripts\/([^/]+)(?:\/sections\/([^/]+))?$/)
   if (match) {

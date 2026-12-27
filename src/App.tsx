@@ -66,8 +66,8 @@ function ScriptForm({ onCreate }: ScriptFormProps) {
           </span>
           <div className="actions">
             <a className="button-link" href="#/">キャンセル</a>
-            <button className="primary" disabled={saving || !title.trim() || !sections.length}>
-              {saving ? '保存中…' : '台本を保存'}
+            <button className="primary" type="submit" disabled={saving || !title.trim() || !sections.length}>
+              {saving ? '保存中…' : '登録'}
             </button>
           </div>
         </div>
@@ -213,7 +213,8 @@ export function App() {
                       {openingSample ? '読み込み中…' : '長文表示確認用台本を開く'}
                     </button>
                   )}
-                  <a className="button-link primary" href="#/new">＋ 台本を登録</a>
+                  <a className="button-link" href="#/new">＋ 手入力で登録</a>
+                  <a className="button-link primary" href="#/import">Markdownから登録</a>
                 </div>
               </div>
               {scripts.length ? (
@@ -232,10 +233,10 @@ export function App() {
             </section>
           )}
           {scripts && route.page === 'new' && (
-            <>
-              <ScriptImport onCreate={openScript} />
-              <ScriptForm onCreate={openScript} />
-            </>
+            <ScriptForm onCreate={openScript} />
+          )}
+          {scripts && route.page === 'import' && (
+            <ScriptImport onCreate={openScript} />
           )}
           {script && !sectionId && <ScriptOverview key={script.id} script={script} onUpdate={updateScript} />}
           {script && section && (
