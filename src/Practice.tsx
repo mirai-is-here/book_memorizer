@@ -1,3 +1,5 @@
+import { IconCheckbox, IconDeviceFloppy, IconEye, IconEyeOff, IconMicrophone, IconPlayerPlay, IconPlaylist, IconPlayerStop, IconSquare, IconTrash, IconUpload, IconX } from '@tabler/icons-react'
+import { IconButton, IconHint } from './IconAction'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { deleteRecording, isDialogue, loadRecordings, saveRecording, updateSection, practiceDate, type Script, type Section } from './library'
 import { useDialogueRecorder } from './useDialogueRecorder'
@@ -234,20 +236,27 @@ export function Practice({ script, section, onUpdate }: PracticeProps) {
             {section.lastPracticedAt !== null && ` ・ 前回 ${practiceDate.format(section.lastPracticedAt)}`}
           </p>
           <div className="actions">
-            <button type="button" disabled={saving} onClick={() => void record(section.id, 'practice')}>練習を記録</button>
-            <button type="button" disabled={saving} aria-pressed={section.memorized}
-              onClick={() => void record(section.id, 'toggle-memorized')}>覚えた</button>
+            <IconButton label="練習を記録" disabled={saving} onClick={() => void record(section.id, 'practice')}>
+              <IconDeviceFloppy aria-hidden="true" />
+            </IconButton>
+            <IconButton label="覚えた" disabled={saving} aria-pressed={section.memorized}
+              onClick={() => void record(section.id, 'toggle-memorized')}>
+              {section.memorized ? <IconCheckbox aria-hidden="true" /> : <IconSquare aria-hidden="true" />}
+            </IconButton>
           </div>
         </div>
         <div className="actions playback-actions">
-          <button className="primary" type="button" disabled={!tracks.size || !!microphone.capture}
-            onClick={() => startPlayback([...tracks.values()])}>▶ このセクションを連続再生</button>
-          <button type="button" disabled={!playingId} onClick={() => stopPlayback('再生を停止しました。')}>停止</button>
-          <button className="passage-toggle" type="button" aria-pressed={hidden} disabled={!section.entries.some(isDialogue)}
+          <IconButton className="primary" label="このセクションを連続再生" disabled={!tracks.size || !!microphone.capture}
+            onClick={() => startPlayback([...tracks.values()])}>
+            <IconPlaylist aria-hidden="true" />
+          </IconButton>
+          <IconButton label="再生を停止" disabled={!playingId} onClick={() => stopPlayback('再生を停止しました。')}>
+            <IconPlayerStop aria-hidden="true" />
+          </IconButton>
+          <IconButton label={hidden ? 'セリフを表示' : 'セリフを隠す'} disabled={!section.entries.some(isDialogue)}
             onClick={() => setHidden(!hidden)}>
-            <span className={hidden ? 'reserved-hidden' : undefined}>セリフを隠す</span>
-            <span className={!hidden ? 'reserved-hidden' : undefined}>セリフを表示</span>
-          </button>
+            {hidden ? <IconEye aria-hidden="true" /> : <IconEyeOff aria-hidden="true" />}
+          </IconButton>
         </div>
         {(playbackStatus || !speechSupported) && (
           <p className="muted playback-note" role="status">
@@ -269,89 +278,103 @@ export function Practice({ script, section, onUpdate }: PracticeProps) {
       {!microphone.supported && section.entries.some(isDialogue) && (
         <p className="muted">この環境ではマイク録音を利用できません。音声ファイルは登録できます。</p>
       )}
-      <ol className="script-page" role="list">
-        {section.entries.map((entry) => {
-          if (!isDialogue(entry)) {
+      <div className="script-scroll" role="region" aria-label={`${section.title}の台本本文`} tabIndex={0}>
+        <ol className="script-page" role="list">
+          {section.entries.map((entry) => {
+            if (!isDialogue(entry)) {
+              return (
+                <li key={entry.id} className="stage-direction">
+                  <span className="visually-hidden">ト書き</span>
+                  <p>{entry.text}</p>
+                </li>
+              )
+            }
+
+            dialogueNumber += 1
+            const number = entry.number ?? String(dialogueNumber)
+            const speaker = entry.speakerId ? speakerNames.get(entry.speakerId) : entry.speaker
+            const file = recordings?.get(entry.id)
+            const track = tracks.get(entry.id)
+            const playing = playingId === entry.id
+            const capture = microphone.capture?.dialogueId === entry.id ? microphone.capture : null
             return (
-              <li key={entry.id} className="stage-direction">
-                <span className="visually-hidden">ト書き</span>
-                <p>{entry.text}</p>
+              <li key={entry.id} className={playing ? 'dialogue is-playing' : 'dialogue'}>
+                <h3 className="dialogue-heading">
+                  {speaker && <span className="speaker">{speaker}</span>}
+                  <span className="dialogue-number">
+                    <span className="visually-hidden">セリフ </span>
+                    {number}
+                  </span>
+                </h3>
+                <p className="passage">
+                  <span className={hidden ? 'reserved-hidden' : undefined}>{entry.text}</span>
+                  <span className={hidden ? 'hidden-passage' : 'hidden-passage reserved-hidden'}>セリフを非表示にしています</span>
+                </p>
+                <div className="recording-row">
+                  <div className="actions">
+                    <IconButton label={track?.kind === 'speech' ? `セリフ ${number} を読み上げ` : `セリフ ${number} を再生`}
+                      disabled={!track || !!microphone.capture} onClick={() => {
+                        if (track) startPlayback([track])
+                      }}>
+                      <IconPlayerPlay aria-hidden="true" />
+                    </IconButton>
+                    <IconHint label={file ? '音声を差し替え' : '音声を登録'}>
+                      <label className="upload-button icon-action">
+                        <IconUpload aria-hidden="true" />
+                        <input type="file" accept="audio/*,.m4a,.webm,.opus" disabled={saving || !recordings || !!microphone.capture}
+                          aria-label={`セリフ ${number} の音声を${file ? '差し替え' : '登録'}`}
+                          onChange={(event) => {
+                            const selected = event.currentTarget.files?.[0]
+                            event.currentTarget.value = ''
+                            if (selected) void upload(entry.id, selected)
+                          }} />
+                      </label>
+                    </IconHint>
+                    {microphone.supported && (
+                      <IconButton label={`セリフ ${number} を${file ? '録音で差し替え' : '録音'}`}
+                        disabled={!recordings || saving || !!microphone.capture}
+                        onClick={() => {
+                          stopPlayback()
+                          setError('')
+                          void microphone.start(entry.id, number)
+                        }}>
+                        <IconMicrophone aria-hidden="true" />
+                      </IconButton>
+                    )}
+                    <span className={file ? undefined : 'reserved-hidden'}>
+                      <IconButton label={`セリフ ${number} の登録音声を削除`}
+                        disabled={!file || saving || !!microphone.capture}
+                        onClick={() => void removeAudio(entry.id, number)}>
+                        <IconTrash aria-hidden="true" />
+                      </IconButton>
+                    </span>
+                    {capture?.phase === 'recording' && (
+                      <IconButton className="primary" label="録音を停止して保存" onClick={microphone.finish}>
+                        <IconPlayerStop aria-hidden="true" />
+                      </IconButton>
+                    )}
+                    {capture && capture.phase !== 'saving' && (
+                      <IconButton label="録音をキャンセル" onClick={microphone.cancel}>
+                        <IconX aria-hidden="true" />
+                      </IconButton>
+                    )}
+                  </div>
+                  <span className="recording-name muted" title={file?.name}>
+                    {file?.name ?? (recordings ? '音声未登録' : '音声を読み込み中…')}
+                  </span>
+                </div>
+                {capture && (
+                  <p className="muted playback-note" role="status">
+                    {capture.phase === 'requesting' && 'マイクの許可を待っています…'}
+                    {capture.phase === 'recording' && '● 録音中'}
+                    {capture.phase === 'saving' && '録音を保存中…'}
+                  </p>
+                )}
               </li>
             )
-          }
-
-          dialogueNumber += 1
-          const number = entry.number ?? String(dialogueNumber)
-          const speaker = entry.speakerId ? speakerNames.get(entry.speakerId) : entry.speaker
-          const file = recordings?.get(entry.id)
-          const track = tracks.get(entry.id)
-          const playing = playingId === entry.id
-          const capture = microphone.capture?.dialogueId === entry.id ? microphone.capture : null
-          return (
-            <li key={entry.id} className={playing ? 'dialogue is-playing' : 'dialogue'}>
-              <h3 className="dialogue-heading">
-                {speaker && <span className="speaker">{speaker}</span>}
-                <span className="dialogue-number">
-                  <span className="visually-hidden">セリフ </span>
-                  {number}
-                </span>
-              </h3>
-              <p className="passage">
-                <span className={hidden ? 'reserved-hidden' : undefined}>{entry.text}</span>
-                <span className={hidden ? 'hidden-passage' : 'hidden-passage reserved-hidden'}>セリフを非表示にしています</span>
-              </p>
-              <div className="recording-row">
-                <div className="actions">
-                  <button type="button" disabled={!track || !!microphone.capture} aria-label={`セリフ ${number} を再生`}
-                    onClick={() => {
-                      if (track) startPlayback([track])
-                    }}>{track?.kind === 'speech' ? '▶ 読み上げ' : '▶ 再生'}</button>
-                  <label className="upload-button">
-                    <span>{file ? '音声を差し替え' : '音声を登録'}</span>
-                    <input type="file" accept="audio/*,.m4a,.webm,.opus" disabled={saving || !recordings || !!microphone.capture}
-                      aria-label={`セリフ ${number} の音声を${file ? '差し替え' : '登録'}`}
-                      onChange={(event) => {
-                        const selected = event.currentTarget.files?.[0]
-                        event.currentTarget.value = ''
-                        if (selected) void upload(entry.id, selected)
-                      }} />
-                  </label>
-                  {microphone.supported && !capture && (
-                    <button type="button" aria-label={`セリフ ${number} を録音`}
-                      disabled={!recordings || saving || !!microphone.capture}
-                      onClick={() => {
-                        stopPlayback()
-                        setError('')
-                        void microphone.start(entry.id, number)
-                      }}>{file ? '録音で差し替え' : '録音'}</button>
-                  )}
-                  {capture?.phase === 'recording' && (
-                    <button type="button" className="primary" onClick={microphone.finish}>停止して保存</button>
-                  )}
-                  {capture && capture.phase !== 'saving' && (
-                    <button type="button" onClick={microphone.cancel}>録音をキャンセル</button>
-                  )}
-                  {file && (
-                    <button type="button" aria-label={`セリフ ${number} の登録音声を削除`}
-                      disabled={saving || !!microphone.capture}
-                      onClick={() => void removeAudio(entry.id, number)}>音声を削除</button>
-                  )}
-                </div>
-                <span className="recording-name muted" title={file?.name}>
-                  {file?.name ?? (recordings ? '音声未登録' : '音声を読み込み中…')}
-                </span>
-              </div>
-              {capture && (
-                <p className="muted playback-note" role="status">
-                  {capture.phase === 'requesting' && 'マイクの許可を待っています…'}
-                  {capture.phase === 'recording' && '● 録音中'}
-                  {capture.phase === 'saving' && '録音を保存中…'}
-                </p>
-              )}
-            </li>
-          )
-        })}
-      </ol>
+          })}
+        </ol>
+      </div>
     </>
   )
 }

@@ -1,3 +1,5 @@
+import { IconDownload } from '@tabler/icons-react'
+import { IconButton } from './IconAction'
 import { useState, type FormEvent } from 'react'
 import { isDialogue, practiceDate, updateSetting, type Script } from './library'
 import { scriptHref } from './routes'
@@ -50,7 +52,9 @@ export function ScriptOverview({ script, onUpdate }: ScriptOverviewProps) {
       <section className="panel" aria-labelledby="overview-title">
         <div className="page-heading">
           <h2 id="overview-title">{script.title}</h2>
-          <button type="button" onClick={() => downloadScript(script)}>Markdown を書き出す</button>
+          <IconButton label="Markdown を書き出す" onClick={() => downloadScript(script)}>
+            <IconDownload aria-hidden="true" />
+          </IconButton>
         </div>
         {!!script.characters?.length && (
           <section aria-labelledby="characters-title">

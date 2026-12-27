@@ -239,9 +239,22 @@ h3 { font-size: 1.1rem; }
 progress { width: min(100%, 210px); accent-color: var(--accent); }
 .progress-row span { flex-shrink: 0; }
 .playback-actions { margin-top: 12px; }
-.passage-toggle, .passage { display: grid; }
-.passage-toggle > span, .passage > span { grid-area: 1 / 1; }
+.passage { display: grid; }
+.passage > span { grid-area: 1 / 1; }
 .playback-note { margin-top: 8px; }
+
+.script-scroll {
+  max-block-size: min(65dvh, 48rem);
+  overflow: auto;
+  scrollbar-gutter: stable;
+  scroll-padding: 10px;
+  background: #fffbf1;
+}
+
+.script-scroll:focus-visible {
+  outline: 3px solid #548369;
+  outline-offset: 3px;
+}
 
 .script-page {
   --paper-rule: #ded5c2;
@@ -334,3 +347,29 @@ progress { width: min(100%, 210px); accent-color: var(--accent); }
   .section-nav .script-list { grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 1fr)); max-height: 28vh; }
   .storage-note { margin-top: 9px; padding-top: 8px; }
 }
+
+.icon-hint { position: relative; display: inline-flex; }
+
+.icon-action {
+  inline-size: 44px;
+  block-size: 44px;
+  padding: 0;
+}
+
+.icon-action svg { width: 21px; height: 21px; }
+
+.icon-tooltip {
+  position: fixed;
+  z-index: 3;
+  transform: translateY(-100%);
+  inline-size: max-content;
+  max-inline-size: min(11rem, 50vw);
+  padding: 4px 8px;
+  border-radius: 5px;
+  background: #222e29;
+  color: #fff;
+  font-size: 0.75rem;
+  pointer-events: none;
+}
+
+.icon-tooltip-below { transform: none; }
