@@ -351,45 +351,43 @@ export function Practice({ script, section, onUpdate }: PracticeProps) {
 
   return (
     <>
-      <div className="practice-controls" role="region" aria-label="セクション情報と操作" tabIndex={0}>
+      <div className="practice-controls" role="region" aria-label="セクション情報と操作">
         <section className="panel practice-heading" aria-labelledby="practice-title">
           <div className="practice-heading-row">
             <h2 id="practice-title">{section.title}</h2>
-            <IconButton label={informationExpanded ? 'セクション情報を折りたたむ' : 'セクション情報を展開'}
+            {section.setting && <IconButton label={informationExpanded ? '舞台設定を折りたたむ' : '舞台設定を展開'}
               aria-expanded={informationExpanded} aria-controls="practice-information"
               onClick={() => setInformationExpanded(!informationExpanded)}>
               {informationExpanded ? <IconChevronUp aria-hidden="true" /> : <IconChevronDown aria-hidden="true" />}
-            </IconButton>
+            </IconButton>}
           </div>
-          <div id="practice-information" className="practice-information" hidden={!informationExpanded}
-            role="region" aria-label="舞台設定と練習記録" tabIndex={0}>
-            {section.setting && (
-              <div className="section-setting">
-                <h3>舞台設定</h3>
-                <p className="muted setting-text">{section.setting}</p>
-              </div>
-            )}
-            <div className="study-row">
-              <p className="muted">
-                練習 {section.practiceCount} 回
-                {section.lastPracticedAt !== null && ` ・ 前回 ${practiceDate.format(section.lastPracticedAt)}`}
-              </p>
-              <div className="actions">
-                <IconButton label="練習を記録" disabled={saving} onClick={() => void record(section.id, 'practice')}>
-                  <IconCalendarPlus aria-hidden="true" />
-                </IconButton>
-                <IconButton className="memorized-action" label="覚えた" disabled={saving} aria-pressed={section.memorized}
-                  onClick={() => void record(section.id, 'toggle-memorized')}>
-                  <IconSquareCheck aria-hidden="true" stroke={section.memorized ? 2.5 : 1.5} />
-                </IconButton>
-              </div>
+          {section.setting && <div id="practice-information" className="practice-information" hidden={!informationExpanded}
+            role="region" aria-label="舞台設定" tabIndex={0}>
+            <div className="section-setting">
+              <h3>舞台設定</h3>
+              <p className="muted setting-text">{section.setting}</p>
             </div>
-            {!speechSupported && (
-              <p className="muted playback-note" role="status">
-                このブラウザでは読み上げを利用できないため、このセクション内の登録済み音声を再生します。
-              </p>
-            )}
+          </div>}
+          <div className="study-row">
+            <p className="muted">
+              練習 {section.practiceCount} 回
+              {section.lastPracticedAt !== null && ` ・ 前回 ${practiceDate.format(section.lastPracticedAt)}`}
+            </p>
+            <div className="actions">
+              <IconButton label="練習を記録" disabled={saving} onClick={() => void record(section.id, 'practice')}>
+                <IconCalendarPlus aria-hidden="true" />
+              </IconButton>
+              <IconButton className="memorized-action" label="覚えた" disabled={saving} aria-pressed={section.memorized}
+                onClick={() => void record(section.id, 'toggle-memorized')}>
+                <IconSquareCheck aria-hidden="true" stroke={section.memorized ? 2.5 : 1.5} />
+              </IconButton>
+            </div>
           </div>
+          {!speechSupported && (
+            <p className="muted playback-note" role="status">
+              このブラウザでは読み上げを利用できないため、このセクション内の登録済み音声を再生します。
+            </p>
+          )}
         </section>
 
         <audio ref={player} onEnded={() => {

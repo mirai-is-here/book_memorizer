@@ -204,11 +204,8 @@ h3 { font-size: 1.1rem; }
 .workspace-overview .overview-sections { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; padding-bottom: 0; }
 .overview-sections-scroll { flex: 1 1 0; min-height: 0; overflow: auto; overscroll-behavior: contain; }
 .practice-controls {
-  flex: 0 1 auto;
+  flex: 0 0 auto;
   min-height: 0;
-  max-height: 55%;
-  overflow: auto;
-  overscroll-behavior: contain;
   padding: 3px;
 }
 .practice-controls:focus-visible, .library:focus-visible,
@@ -242,6 +239,13 @@ h3 { font-size: 1.1rem; }
 .section-setting h3 { font-size: 0.9rem; }
 .character-list { margin: 8px 0 0; padding-inline-start: 20px; }
 .character-list li + li { margin-top: 6px; }
+.character-details { margin: 8px 0 0; }
+.character-detail { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); gap: 6px 16px; padding: 10px 0; }
+.character-detail + .character-detail { border-top: 1px solid var(--border); }
+.character-detail dt { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.character-detail dd { min-width: 0; margin: 0; }
+.character-name-only { grid-template-columns: minmax(0, 1fr); }
+.character-name-only dd { display: none; }
 .import-preview { display: grid; gap: 8px; overflow-wrap: anywhere; }
 .workspace > .import-page { display: flex; flex-direction: column; min-height: 0; padding-bottom: 0; }
 .import-page > .page-heading { flex: 0 0 auto; }
@@ -284,7 +288,8 @@ h3 { font-size: 1.1rem; }
 .practice-heading h2, .passage { overflow-wrap: anywhere; }
 .practice-heading-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .practice-heading-row h2 { min-width: 0; }
-.practice-information { height: 160px; overflow: auto; overscroll-behavior: contain; }
+.practice-information { height: 160px; margin-top: 8px; overflow: auto; overscroll-behavior: contain; }
+.practice-information .section-setting { margin: 0; }
 
 .script-progress {
   display: block;
@@ -316,7 +321,7 @@ h3 { font-size: 1.1rem; }
 
 .script-scroll {
   flex: 1 1 0;
-  min-height: 0;
+  min-height: 120px;
   min-width: 0;
   scrollbar-gutter: stable;
   scroll-padding: 10px;
@@ -520,11 +525,16 @@ h3 { font-size: 1.1rem; }
 
 .study-row {
   margin-top: 8px;
+  flex-wrap: nowrap;
 }
+.study-row > p { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.study-row > .actions { flex: 0 0 auto; }
 
 .error { color: #982e21; border-bottom-color: currentColor; }
 
 @media (max-width: 680px) {
+  .character-detail { grid-template-columns: minmax(0, 1fr); }
+  .practice-information { height: 64px; height: clamp(64px, calc(100vh - var(--minimum-layout-height) - 16px), 160px); height: clamp(64px, calc(100dvh - var(--minimum-layout-height) - 16px), 160px); }
   .layout {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, auto) minmax(0, 1fr);

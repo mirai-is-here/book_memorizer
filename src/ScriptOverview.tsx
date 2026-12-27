@@ -59,14 +59,14 @@ export function ScriptOverview({ script, onUpdate }: ScriptOverviewProps) {
         {!!script.characters?.length && (
           <section aria-labelledby="characters-title">
             <h3 id="characters-title">登場人物</h3>
-            <ul className="character-list">
+            <dl className="character-details">
               {script.characters.map((character) => (
-                <li key={character.id}>
-                  <strong>{character.name}</strong>
-                  {character.description && <p className="muted setting-text">{character.description}</p>}
-                </li>
+                <div key={character.id} className={character.description ? 'character-detail' : 'character-detail character-name-only'}>
+                  <dt>{character.name}</dt>
+                  <dd className="muted setting-text">{character.description ?? ''}</dd>
+                </div>
               ))}
-            </ul>
+            </dl>
           </section>
         )}
         <form className="setting-form" onSubmit={saveSetting}>

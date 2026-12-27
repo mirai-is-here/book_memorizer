@@ -40,3 +40,20 @@ npm run test:build
 - 公開は `master` へのプッシュ、または `master` を選んだ手動実行で、検証に成功した場合に行う。公開用アーティファクトには `dist/` を使う。公開先はデプロイジョブの `github-pages` 環境の URL から開ける。
 
 対応要望は [ホスティング](../request/requirements.md#ホスティング) と [サンプル台本とビルド](../request/requirements.md#サンプル台本とビルド)。起動条件と公開先は [Pages ワークフロー](../../.github/workflows/pages.yml) を参照。
+
+## 手動での公開
+
+公開したい作業ブランチで、リポジトリのルートから実行する。Bash、Git、npm、GitHub CLI（`gh`）と、`origin` へのプッシュおよび GitHub Actions の実行結果を参照できる認証が必要。
+
+```sh
+bash scripts/deploy-pages.sh --status
+bash scripts/deploy-pages.sh
+```
+
+`--status` は作業ブランチ、変更の概要、`origin` の公開先とブランチの位置、Actions の状態を確認する。`--help` は使い方を表示する。
+
+1. 表示されたブランチと変更内容を確認する。追跡済みの変更はすべてコミット対象になる。未追跡ファイルも含める場合は、案内に従い `INCLUDE` を入力する。コミットが必要な場合はメッセージを入力する。
+2. 表示された `DEPLOY ブランチ名` をそのまま入力して承認する。承認後、スクリプトは変更を作業ブランチにコミットし、リモートの履歴をマージする。公開候補のコミットを隔離した作業コピーで、本番ビルドと検証を実行する。
+3. 検証が成功すると `master` を fast-forward し、作業ブランチと `master` を `origin` へまとめてプッシュする。スクリプトは GitHub Actions の結果を監視する。公開に成功したら、デプロイジョブの `github-pages` 環境の URL からサイトを開ける。
+
+対応要望は [手動での公開](../request/requirements.md#手動での公開)。実装は [公開スクリプト](../../scripts/deploy-pages.sh) を参照。
