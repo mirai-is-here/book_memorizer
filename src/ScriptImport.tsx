@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { addScript, type Script, type ScriptDocument } from './library'
 import { parseScriptMarkdown } from './scriptMarkdown'
+import { formatDialogueNumber } from './scriptNumbers'
 
 export function ScriptImport({ onCreate }: { onCreate: (script: Script) => void }) {
   const [preview, setPreview] = useState<{ name: string; document: ScriptDocument } | null>(null)
@@ -78,7 +79,7 @@ export function ScriptImport({ onCreate }: { onCreate: (script: Script) => void 
               {section.entries.map((entry, entryIndex) => (
                 <div key={entryIndex} className="import-preview-entry">
                   {entry.kind === 'dialogue' && <p className="muted">
-                    {entry.number && `[${entry.number}] `}{entry.speakerId ? names.get(entry.speakerId) : entry.speaker}
+                    {entry.number && `[${formatDialogueNumber(entry.number)}] `}{entry.speakerId ? names.get(entry.speakerId) : entry.speaker}
                   </p>}
                   <p className="setting-text">{entry.kind === 'stage-direction' ? `（${entry.text}）` : entry.text}</p>
                   {entry.kind === 'dialogue' && entry.reading && <p className="muted setting-text">読み：{entry.reading}</p>}

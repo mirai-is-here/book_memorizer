@@ -1,6 +1,7 @@
 import { IconCalendarPlus, IconChevronDown, IconChevronUp, IconEye, IconEyeOff, IconMicrophone, IconPlayerPlay, IconPlaylist, IconPlayerStop, IconSquareCheck, IconTrash, IconUpload, IconX } from '@tabler/icons-react'
 import { IconButton, IconHint } from './IconAction'
 import { findScriptMatches } from './scriptSearch'
+import { formatDialogueNumber } from './scriptNumbers'
 import { ScrollArea } from '@mantine/core'
 import { Virtuoso, type VirtuosoHandle } from 'react-virtuoso'
 import { forwardRef, useCallback, useEffect, useMemo, useRef, useState, type HTMLAttributes } from 'react'
@@ -90,15 +91,19 @@ export function Practice({ script, section, onUpdate }: PracticeProps) {
     }
   }, [originalDialogues])
 
-  const entryNumbers = new Map<string, string>()
-  const selectedIndex = script.sections.findIndex(({ id }) => id === section.id)
-  let dialogueNumber = dialogues.filter(({ sectionIndex }) => sectionIndex < selectedIndex).length
-  for (const entry of section.entries) {
-    if (isDialogue(entry)) {
-      dialogueNumber += 1
-      entryNumbers.set(entry.id, entry.number ?? String(dialogueNumber))
+  const entryNumbers = useMemo(() => {
+    const numbers = new Map<string, string>()
+    const selectedIndex = script.sections.findIndex(({ id }) => id === section.id)
+    let dialogueNumber = script.sections.slice(0, selectedIndex)
+      .reduce((count, item) => count + item.entries.filter(isDialogue).length, 0)
+    for (const entry of section.entries) {
+      if (isDialogue(entry)) {
+        dialogueNumber += 1
+        numbers.set(entry.id, formatDialogueNumber(entry.number ?? String(dialogueNumber)))
+      }
     }
-  }
+    return numbers
+  }, [script.sections, section])
   const tracks = new Map<string, Track>()
   if (recordings) {
     for (const entry of section.entries) {
@@ -114,9 +119,9 @@ export function Practice({ script, section, onUpdate }: PracticeProps) {
   }
   const speakerNames = new Map(script.characters?.map(({ id, name }) => [id, name]))
   const searchMatches = useMemo<SearchMatch[]>(() => {
-    return findScriptMatches(section.entries, searchQuery)
+    return findScriptMatches(section.entries, searchQuery, entryNumbers)
       .map((index) => ({ entryId: section.entries[index].id, index }))
-  }, [searchQuery, section.entries])
+  }, [searchQuery, section.entries, entryNumbers])
   const selectedMatchIndex = searchMatches.findIndex(({ entryId }) => entryId === searchTargetId)
 
   const stopPlayback = useCallback(() => {
@@ -237,7 +242,7 @@ export function Practice({ script, section, onUpdate }: PracticeProps) {
 
   function updateSearch(value: string) {
     setSearchQuery(value)
-    const matches = findScriptMatches(section.entries, value)
+    const matches = findScriptMatches(section.entries, value, entryNumbers)
     if (!matches.length) {
       setSearchTargetId(null)
       return
@@ -320,122 +325,124 @@ export function Practice({ script, section, onUpdate }: PracticeProps) {
 
   return (
     <>
-      <section className="panel practice-heading" aria-labelledby="practice-title">
-        <h2 id="practice-title">{section.title}</h2>
-        {section.setting && (
-          <div className="section-setting">
-            <h3>舞台設定</h3>
-            <p className="muted setting-text">{section.setting}</p>
+      <div className="practice-controls" role="region" aria-label="セクション情報と操作" tabIndex={0}>
+        <section className="panel practice-heading" aria-labelledby="practice-title">
+          <h2 id="practice-title">{section.title}</h2>
+          {section.setting && (
+            <div className="section-setting">
+              <h3>舞台設定</h3>
+              <p className="muted setting-text">{section.setting}</p>
+            </div>
+          )}
+          <div className="study-row">
+            <p className="muted">
+              練習 {section.practiceCount} 回
+              {section.lastPracticedAt !== null && ` ・ 前回 ${practiceDate.format(section.lastPracticedAt)}`}
+            </p>
+            <div className="actions">
+              <IconButton label="練習を記録" disabled={saving} onClick={() => void record(section.id, 'practice')}>
+                <IconCalendarPlus aria-hidden="true" />
+              </IconButton>
+              <IconButton className="memorized-action" label="覚えた" disabled={saving} aria-pressed={section.memorized}
+                onClick={() => void record(section.id, 'toggle-memorized')}>
+                <IconSquareCheck aria-hidden="true" stroke={section.memorized ? 2.5 : 1.5} />
+              </IconButton>
+            </div>
+          </div>
+          {!speechSupported && (
+            <p className="muted playback-note" role="status">
+              このブラウザでは読み上げを利用できないため、このセクション内の登録済み音声を再生します。
+            </p>
+          )}
+        </section>
+
+        <audio ref={player} onEnded={() => {
+          if (playback.current?.kind === 'audio' && player.current?.ended) nextTrack()
+        }} onError={() => {
+          if (playback.current?.kind === 'audio' && player.current?.error) {
+            stopPlayback()
+            setError('音声の読み込みに失敗しました。対応する音声ファイルに差し替えてください。')
+          }
+        }} />
+
+        {error && <p className="panel error" role="alert">{error}</p>}
+        {!microphone.supported && section.entries.some(isDialogue) && (
+          <p className="muted">この環境ではマイク録音を利用できません。音声ファイルは登録できます。</p>
+        )}
+        {microphone.capture && (
+          <div className="panel active-recording" role="region" aria-label="録音操作">
+            <p role="status">セリフ {entryNumbers.get(microphone.capture.dialogueId) ?? ''} ・ {
+              microphone.capture.phase === 'requesting' ? 'マイクの許可を待っています…'
+                : microphone.capture.phase === 'recording' ? '録音中' : '録音を保存中…'
+            }</p>
+            <div className="actions">
+              {microphone.capture.phase === 'recording' && (
+                <IconButton className="primary" label="録音を停止して保存" onClick={microphone.finish}>
+                  <IconPlayerStop aria-hidden="true" />
+                </IconButton>
+              )}
+              {microphone.capture.phase !== 'saving' && (
+                <IconButton label="録音をキャンセル" onClick={microphone.cancel}>
+                  <IconX aria-hidden="true" />
+                </IconButton>
+              )}
+            </div>
           </div>
         )}
-        <div className="study-row">
-          <p className="muted">
-            練習 {section.practiceCount} 回
-            {section.lastPracticedAt !== null && ` ・ 前回 ${practiceDate.format(section.lastPracticedAt)}`}
-          </p>
-          <div className="actions">
-            <IconButton label="練習を記録" disabled={saving} onClick={() => void record(section.id, 'practice')}>
-              <IconCalendarPlus aria-hidden="true" />
+        <div className="script-toolbar">
+          <div className="script-search" role="search" aria-label="台本本文・セリフ番号を検索">
+            <label className="visually-hidden" htmlFor="practice-script-search">セクション内を検索</label>
+            <input id="practice-script-search" type="search" value={searchQuery}
+              placeholder="本文・#番号を検索" autoComplete="off" onChange={(event) => updateSearch(event.currentTarget.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape') updateSearch('')
+                if (event.key === 'Enter' && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) {
+                  event.preventDefault()
+                  selectSearchMatch(selectedMatchIndex + 1)
+                }
+              }} />
+            <span className="search-count" role="status" aria-live="polite" aria-atomic="true">
+              {searchQuery.trim() ? searchMatches.length
+                ? `${selectedMatchIndex + 1} / ${searchMatches.length} 件`
+                : '一致なし' : ''}
+            </span>
+            <IconButton label="前の一致" disabled={!searchMatches.length}
+              onClick={() => selectSearchMatch((selectedMatchIndex < 0 ? 0 : selectedMatchIndex) - 1)}>
+              <IconChevronUp aria-hidden="true" />
             </IconButton>
-            <IconButton className="memorized-action" label="覚えた" disabled={saving} aria-pressed={section.memorized}
-              onClick={() => void record(section.id, 'toggle-memorized')}>
-              <IconSquareCheck aria-hidden="true" stroke={section.memorized ? 2.5 : 1.5} />
+            <IconButton label="次の一致" disabled={!searchMatches.length}
+              onClick={() => selectSearchMatch(selectedMatchIndex + 1)}>
+              <IconChevronDown aria-hidden="true" />
             </IconButton>
           </div>
-        </div>
-        {!speechSupported && (
-          <p className="muted playback-note" role="status">
-            このブラウザでは読み上げを利用できないため、このセクション内の登録済み音声を再生します。
-          </p>
-        )}
-      </section>
-
-      <audio ref={player} onEnded={() => {
-        if (playback.current?.kind === 'audio' && player.current?.ended) nextTrack()
-      }} onError={() => {
-        if (playback.current?.kind === 'audio' && player.current?.error) {
-          stopPlayback()
-          setError('音声の読み込みに失敗しました。対応する音声ファイルに差し替えてください。')
-        }
-      }} />
-
-      {error && <p className="panel error" role="alert">{error}</p>}
-      {!microphone.supported && section.entries.some(isDialogue) && (
-        <p className="muted">この環境ではマイク録音を利用できません。音声ファイルは登録できます。</p>
-      )}
-      {microphone.capture && (
-        <div className="panel active-recording" role="region" aria-label="録音操作">
-          <p role="status">セリフ {entryNumbers.get(microphone.capture.dialogueId) ?? ''} ・ {
-            microphone.capture.phase === 'requesting' ? 'マイクの許可を待っています…'
-              : microphone.capture.phase === 'recording' ? '録音中' : '録音を保存中…'
-          }</p>
-          <div className="actions">
-            {microphone.capture.phase === 'recording' && (
-              <IconButton className="primary" label="録音を停止して保存" onClick={microphone.finish}>
-                <IconPlayerStop aria-hidden="true" />
-              </IconButton>
-            )}
-            {microphone.capture.phase !== 'saving' && (
-              <IconButton label="録音をキャンセル" onClick={microphone.cancel}>
-                <IconX aria-hidden="true" />
-              </IconButton>
-            )}
+          <div className="actions playback-actions">
+            <label className="playback-speed">
+              速度
+              <select value={playbackRate} aria-label="読み上げ速度" aria-describedby="playback-rate-help"
+                onChange={(event) => changePlaybackRate(Number(event.currentTarget.value))}>
+                <option value={0.5}>0.5×</option>
+                <option value={0.75}>0.75×</option>
+                <option value={1}>1×</option>
+                <option value={1.25}>1.25×</option>
+                <option value={1.5}>1.5×</option>
+                <option value={2}>2×</option>
+              </select>
+            </label>
+            <span className="visually-hidden" id="playback-rate-help">
+              速度はブラウザ読み上げに適用されます。読み上げ中に変更すると現在のセリフを先頭から再開します。登録音声は常に等倍で再生します。
+            </span>
+            <IconButton className="playback-action" label="このセクションを連続再生" disabled={!tracks.size || !!microphone.capture}
+              onClick={() => startPlayback([...tracks.values()], true)}>
+              <IconPlaylist aria-hidden="true" />
+            </IconButton>
+            <IconButton className="playback-action" label="再生を停止" disabled={!playingId} onClick={() => stopPlayback()}>
+              <IconPlayerStop aria-hidden="true" />
+            </IconButton>
+            <IconButton label={hidden ? 'セリフを表示' : 'セリフを隠す'} disabled={!section.entries.some(isDialogue)}
+              onClick={() => setHidden(!hidden)}>
+              {hidden ? <IconEyeOff aria-hidden="true" /> : <IconEye aria-hidden="true" />}
+            </IconButton>
           </div>
-        </div>
-      )}
-      <div className="script-toolbar">
-        <div className="script-search" role="search" aria-label="台本本文を検索">
-          <label className="visually-hidden" htmlFor="practice-script-search">セクション内を検索</label>
-          <input id="practice-script-search" type="search" value={searchQuery}
-            placeholder="本文を検索" autoComplete="off" onChange={(event) => updateSearch(event.currentTarget.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'Escape') updateSearch('')
-              if (event.key === 'Enter' && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) {
-                event.preventDefault()
-                selectSearchMatch(selectedMatchIndex + 1)
-              }
-            }} />
-          <span className="search-count" role="status" aria-live="polite" aria-atomic="true">
-            {searchQuery.trim() ? searchMatches.length
-              ? `${selectedMatchIndex + 1} / ${searchMatches.length} 件`
-              : '一致なし' : ''}
-          </span>
-          <IconButton label="前の一致" disabled={!searchMatches.length}
-            onClick={() => selectSearchMatch((selectedMatchIndex < 0 ? 0 : selectedMatchIndex) - 1)}>
-            <IconChevronUp aria-hidden="true" />
-          </IconButton>
-          <IconButton label="次の一致" disabled={!searchMatches.length}
-            onClick={() => selectSearchMatch(selectedMatchIndex + 1)}>
-            <IconChevronDown aria-hidden="true" />
-          </IconButton>
-        </div>
-        <div className="actions playback-actions">
-          <label className="playback-speed">
-            速度
-            <select value={playbackRate} aria-label="読み上げ速度" aria-describedby="playback-rate-help"
-              onChange={(event) => changePlaybackRate(Number(event.currentTarget.value))}>
-              <option value={0.5}>0.5×</option>
-              <option value={0.75}>0.75×</option>
-              <option value={1}>1×</option>
-              <option value={1.25}>1.25×</option>
-              <option value={1.5}>1.5×</option>
-              <option value={2}>2×</option>
-            </select>
-          </label>
-          <span className="visually-hidden" id="playback-rate-help">
-            速度はブラウザ読み上げに適用されます。読み上げ中に変更すると現在のセリフを先頭から再開します。登録音声は常に等倍で再生します。
-          </span>
-          <IconButton className="playback-action" label="このセクションを連続再生" disabled={!tracks.size || !!microphone.capture}
-            onClick={() => startPlayback([...tracks.values()], true)}>
-            <IconPlaylist aria-hidden="true" />
-          </IconButton>
-          <IconButton className="playback-action" label="再生を停止" disabled={!playingId} onClick={() => stopPlayback()}>
-            <IconPlayerStop aria-hidden="true" />
-          </IconButton>
-          <IconButton label={hidden ? 'セリフを表示' : 'セリフを隠す'} disabled={!section.entries.some(isDialogue)}
-            onClick={() => setHidden(!hidden)}>
-            {hidden ? <IconEyeOff aria-hidden="true" /> : <IconEye aria-hidden="true" />}
-          </IconButton>
         </div>
       </div>
       <ScrollArea className="script-scroll" type="auto" viewportRef={setViewport}
@@ -487,11 +494,12 @@ export function Practice({ script, section, onUpdate }: PracticeProps) {
                         <IconTrash aria-hidden="true" />
                       </IconButton>
                     )}
-                    <IconButton className="playback-action" label={track?.kind === 'speech' ? `${track.label} を読み上げ` : `${track?.label ?? `セリフ ${number}`} を再生`}
+                    <IconButton className="playback-action" label={playing ? `セリフ ${number} を停止` : track?.kind === 'speech' ? `${track.label} を読み上げ` : `${track?.label ?? `セリフ ${number}`} を再生`}
                       disabled={!track || !!microphone.capture} onClick={() => {
-                        if (track) startPlayback([track])
+                        if (playing) stopPlayback()
+                        else if (track) startPlayback([track])
                       }}>
-                      <IconPlayerPlay aria-hidden="true" />
+                      {playing ? <IconPlayerStop aria-hidden="true" /> : <IconPlayerPlay aria-hidden="true" />}
                     </IconButton>
                     <IconHint label={file ? '音声を差し替え' : '音声を登録'}>
                       <label className="upload-button icon-action">

@@ -156,7 +156,7 @@ export function App() {
   return (
     <main className={script ? 'layout' : 'layout layout-wide'}>
         {script && (
-          <aside className="panel library" aria-label="台本内のナビゲーション">
+          <aside className="panel library" aria-label="台本内のナビゲーション" tabIndex={0}>
             <nav aria-label="台本">
               <ul className="script-list">
                 <li><a href="#/">← 台本一覧</a></li>
@@ -189,7 +189,7 @@ export function App() {
           </aside>
         )}
 
-        <div className="workspace">
+        <div className={script && section ? 'workspace workspace-practice' : 'workspace'}>
           {error && <p className="panel error" role="alert">{error}</p>}
           {!scripts && !error && <p className="panel" role="status">台本を読み込んでいます…</p>}
           {scripts && missing && (
@@ -229,7 +229,6 @@ export function App() {
                   ))}
                 </ul>
               ) : <p className="muted">登録された台本はありません。</p>}
-              <p className="storage-note">台本・音声・学習記録はこのブラウザに保存されます。</p>
             </section>
           )}
           {scripts && route.page === 'new' && (
