@@ -1,4 +1,4 @@
-import { IconDownload } from '@tabler/icons-react'
+import { IconCheck, IconDownload } from '@tabler/icons-react'
 import { IconButton } from './IconAction'
 import { useState, type FormEvent } from 'react'
 import { isDialogue, practiceDate, updateSetting, type Script } from './library'
@@ -93,11 +93,16 @@ export function ScriptOverview({ script, onUpdate }: ScriptOverviewProps) {
           {script.sections.map((section) => (
             <li key={section.id}>
               <a href={scriptHref(script.id, section.id)}>
-                <strong>{section.title}</strong>
+                <span className="section-link-title">
+                  <span className={section.memorized ? 'memorized-status is-memorized' : 'memorized-status'}
+                    role="img" aria-label={section.memorized ? '習得済み' : '未習得'}>
+                    <IconCheck aria-hidden="true" stroke={section.memorized ? 3 : 1.5} />
+                  </span>
+                  <strong>{section.title}</strong>
+                </span>
                 <span>セリフ {section.entries.filter(isDialogue).length} 件 ・ 練習 {section.practiceCount} 回
                   {section.lastPracticedAt !== null && ` ・ 前回 ${practiceDate.format(section.lastPracticedAt)}`}
                 </span>
-                <span className={!section.memorized ? 'reserved-hidden' : undefined}>✓ 覚えた</span>
               </a>
             </li>
           ))}

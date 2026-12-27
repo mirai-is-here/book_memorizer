@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { IconCheck } from '@tabler/icons-react'
 import { addScript, listScripts, parseScript, type Script } from './library'
 import { Practice } from './Practice'
 import { ScriptOverview } from './ScriptOverview'
@@ -153,14 +154,7 @@ export function App() {
   }
 
   return (
-    <>
-      <header className="site-header">
-        <div className="header-inner">
-          <span className="brand-icon" aria-hidden="true">文</span>
-          <h1>台本暗記アプリ</h1>
-        </div>
-      </header>
-      <main className={script ? 'layout' : 'layout layout-wide'}>
+    <main className={script ? 'layout' : 'layout layout-wide'}>
         {script && (
           <aside className="panel library" aria-label="台本内のナビゲーション">
             <nav aria-label="台本">
@@ -180,8 +174,13 @@ export function App() {
                 {script.sections.map((item) => (
                   <li key={item.id}>
                     <a href={scriptHref(script.id, item.id)} aria-current={item.id === sectionId ? 'page' : undefined}>
-                      <strong>{item.title}</strong>
-                      <span className={!item.memorized ? 'reserved-hidden' : undefined}>✓ 覚えた</span>
+                      <span className="section-link-title">
+                        <span className={item.memorized ? 'memorized-status is-memorized' : 'memorized-status'}
+                          role="img" aria-label={item.memorized ? '習得済み' : '未習得'}>
+                          <IconCheck aria-hidden="true" stroke={item.memorized ? 3 : 1.5} />
+                        </span>
+                        <strong>{item.title}</strong>
+                      </span>
                     </a>
                   </li>
                 ))}
@@ -243,7 +242,6 @@ export function App() {
             <Practice key={script.id} script={script} section={section} onUpdate={updateScript} />
           )}
         </div>
-      </main>
-    </>
+    </main>
   )
 }
