@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { recordedAudioFile } from './audioFiles'
 
 type Capture = {
   dialogueId: string
@@ -27,16 +28,21 @@ function microphoneError(error: unknown): string {
   return '録音を開始できませんでした。マイクの設定を確認して、もう一度お試しください。'
 }
 
-function recordedFile(chunks: Blob[], mimeType: string, number: string): File {
-  const type = mimeType || chunks[0]?.type || ''
-  const format = type.split(';', 1)[0].split('/')[1]
-  const extension = format === 'mp4' ? 'm4a' : (format || 'audio')
-  return new File(chunks, `セリフ${number}-録音.${extension}`, { type })
+function discard(current: Session) {
+  if (current.recorder) {
+    current.recorder.ondataavailable = null
+    current.recorder.onstop = null
+    current.recorder.onerror = null
+    if (current.recorder.state !== 'inactive') {
+      try { current.recorder.stop() } catch { /* Tracks are released below even if stopping fails. */ }
+    }
+  }
+  release(current.stream)
 }
 
 export function useDialogueRecorder(
   sectionId: string,
-  saveFile: (dialogueId: string, file: File) => Promise<void>,
+  onRecorded: (dialogueId: string, file: File) => Promise<void>,
   onError: (message: string) => void,
 ) {
   const session = useRef<Session | null>(null)
@@ -45,9 +51,9 @@ export function useDialogueRecorder(
 
   const cancel = useCallback(() => {
     const current = session.current
-    if (!current || current.saveRequested) return
+    if (!current) return
     session.current = null
-    release(current.stream)
+    discard(current)
     setCapture(null)
   }, [])
 
@@ -57,9 +63,9 @@ export function useDialogueRecorder(
 
   useEffect(() => () => {
     const current = session.current
-    if (current && !current.saveRequested) {
+    if (current) {
       session.current = null
-      release(current.stream)
+      discard(current)
     }
   }, [])
 
@@ -104,7 +110,7 @@ export function useDialogueRecorder(
         }
 
         try {
-          await saveFile(dialogueId, recordedFile(chunks, recorder.mimeType, number))
+          await onRecorded(dialogueId, recordedAudioFile(chunks, recorder.mimeType, number))
         } catch {
           onError('録音を保存できませんでした。ブラウザの空き容量を確認してください。')
         } finally {

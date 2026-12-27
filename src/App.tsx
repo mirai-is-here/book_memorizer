@@ -1,6 +1,8 @@
-import { useEffect, useState, type FormEvent } from 'react'
-import { IconCheck } from '@tabler/icons-react'
-import { addScript, listScripts, parseScript, type Script } from './library'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { IconCheck, IconTrash } from '@tabler/icons-react'
+import { Modal } from '@mantine/core'
+import { addScript, deleteScript, listScripts, parseScript, type Script } from './library'
+import { IconButton } from './IconAction'
 import { Practice } from './Practice'
 import { ScriptOverview } from './ScriptOverview'
 import { ScriptImport } from './ScriptImport'
@@ -24,6 +26,7 @@ function ScriptForm({ onCreate }: ScriptFormProps) {
   const [body, setBody] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+
   const sections = parseScript(body)
   const entries = sections.flatMap((section) => section.entries)
   const dialogueCount = entries.filter(({ kind }) => kind === 'dialogue').length
@@ -82,6 +85,46 @@ export function App() {
   const [route, setRoute] = useState(readRoute)
   const [openingSample, setOpeningSample] = useState(false)
   const [error, setError] = useState('')
+  const [deletionTarget, setDeletionTarget] = useState<Script | null>(null)
+  const [deleting, setDeleting] = useState(false)
+  const [deletionError, setDeletionError] = useState('')
+  const [deletionStatus, setDeletionStatus] = useState('')
+  const deletionTrigger = useRef<HTMLButtonElement | null>(null)
+  const libraryHeading = useRef<HTMLHeadingElement>(null)
+
+  function closeDeletion() {
+    if (deleting) return
+    setDeletionTarget(null)
+    setDeletionError('')
+    requestAnimationFrame(() => {
+      if (deletionTrigger.current?.isConnected) deletionTrigger.current.focus({ preventScroll: true })
+      else libraryHeading.current?.focus({ preventScroll: true })
+    })
+  }
+
+  async function confirmDeletion() {
+    if (!deletionTarget || deleting) return
+    setDeleting(true)
+    setDeletionError('')
+    try {
+      await deleteScript(deletionTarget.id)
+      const index = scripts?.findIndex(({ id }) => id === deletionTarget.id) ?? 0
+      const remaining = scripts?.filter(({ id }) => id !== deletionTarget.id) ?? []
+      const focusId = remaining[Math.min(Math.max(index, 0), remaining.length - 1)]?.id
+      setScripts((items) => items?.filter(({ id }) => id !== deletionTarget.id) ?? null)
+      setDeletionStatus(`台本「${deletionTarget.title}」を削除しました。`)
+      setDeletionTarget(null)
+      requestAnimationFrame(() => {
+        const next = focusId ? document.querySelector<HTMLButtonElement>(`[data-script-delete="${CSS.escape(focusId)}"]`) : null
+        if (next) next.focus()
+        else libraryHeading.current?.focus({ preventScroll: true })
+      })
+    } catch {
+      setDeletionError('台本を削除できませんでした。ブラウザの保存設定を確認し、もう一度お試しください。')
+    } finally {
+      setDeleting(false)
+    }
+  }
 
   useEffect(() => {
     const onHashChange = () => setRoute(readRoute())
@@ -206,7 +249,7 @@ export function App() {
           {scripts && route.page === 'library' && (
             <section className="panel page-scroll" aria-labelledby="library-title" tabIndex={0}>
               <div className="page-heading">
-                <h2 id="library-title">台本一覧</h2>
+                <h2 ref={libraryHeading} id="library-title" tabIndex={-1}>台本一覧</h2>
                 <div className="actions">
                   {loadSample && (
                     <button type="button" disabled={openingSample} onClick={() => void openSample()}>
@@ -225,11 +268,20 @@ export function App() {
               {scripts.length ? (
                 <ul className="script-list overview-list">
                   {scripts.map((item) => (
-                    <li key={item.id}>
+                    <li key={item.id} className="library-script-row">
                       <a href={scriptHref(item.id)}>
                         <strong>{item.title}</strong>
                         <span>{item.sections.length} セクション ・ {item.sections.filter(({ memorized }) => memorized).length} セクション習得</span>
                       </a>
+                      <IconButton label="台本を削除" aria-label={`台本「${item.title}」を削除`}
+                        data-script-delete={item.id} onClick={(event) => {
+                          deletionTrigger.current = event.currentTarget
+                          setDeletionStatus('')
+                          setDeletionError('')
+                          setDeletionTarget(item)
+                        }}>
+                        <IconTrash aria-hidden="true" />
+                      </IconButton>
                     </li>
                   ))}
                 </ul>
@@ -244,9 +296,25 @@ export function App() {
           )}
           {script && !sectionId && <ScriptOverview key={script.id} script={script} onUpdate={updateScript} />}
           {script && section && (
-            <Practice key={script.id} script={script} section={section} onUpdate={updateScript} />
+            <Practice key={`${script.id}:${section.id}`} script={script} section={section} onUpdate={updateScript} />
           )}
         </div>
+        <p className="visually-hidden" role="status" aria-live="polite">{deletionStatus}</p>
+        <Modal opened={!!deletionTarget && route.page === 'library'} onClose={closeDeletion} title="台本を削除"
+          returnFocus={false} closeOnEscape={!deleting} closeOnClickOutside={false} withCloseButton={!deleting}
+          closeButtonProps={{ 'aria-label': '閉じる' }} transitionProps={{ duration: 0 }}>
+          <div className="delete-script-confirmation">
+            <p className="delete-script-title">{deletionTarget?.title}</p>
+            <p>台本に含まれる音声・録音・学習記録も削除します。元に戻せません。</p>
+            {deletionError && <p className="error" role="alert">{deletionError}</p>}
+            <div className="actions decision-actions">
+              <button type="button" data-autofocus disabled={deleting} onClick={closeDeletion}>キャンセル</button>
+              <button className="danger" type="button" disabled={deleting} onClick={() => void confirmDeletion()}>
+                {deleting ? '削除中…' : '削除'}
+              </button>
+            </div>
+          </div>
+        </Modal>
     </main>
   )
 }

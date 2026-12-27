@@ -1,4 +1,4 @@
-import { IconCalendarPlus, IconChevronDown, IconChevronUp, IconEye, IconEyeOff, IconPlayerPlay, IconPlaylist, IconPlayerStop, IconSquareCheck, IconX } from '@tabler/icons-react'
+import { IconCalendarPlus, IconChevronDown, IconChevronUp, IconEye, IconEyeOff, IconPlayerPlay, IconPlaylist, IconPlayerStop, IconSquareCheck } from '@tabler/icons-react'
 import { IconButton } from './IconAction'
 import { findScriptMatches } from './scriptSearch'
 import { formatDialogueNumber } from './scriptNumbers'
@@ -6,11 +6,11 @@ import { Modal, ScrollArea, Textarea } from '@mantine/core'
 import { Virtuoso, type VirtuosoHandle } from 'react-virtuoso'
 import { forwardRef, useCallback, useEffect, useMemo, useRef, useState, type HTMLAttributes } from 'react'
 import { deleteRecording, isDialogue, loadRecordings, saveRecording, updateSection, updateDialogueReading, practiceDate, type Script, type ScriptEntry, type Section } from './library'
-import { useDialogueRecorder } from './useDialogueRecorder'
+import { AudioRegistration } from './AudioRegistration'
 import { DialogueMenu, focusDialogueMenu } from './DialogueMenu'
 
 const VirtualList = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>((props, ref) => (
-  <div {...props} ref={ref} style={{ ...props.style, paddingBottom: '30dvh' }}
+  <div {...props} ref={ref}
     className={`script-page ${props.className ?? ''}`} role="list" />
 ))
 VirtualList.displayName = 'VirtualList'
@@ -54,15 +54,15 @@ interface PracticeProps {
 
 export function Practice({ script, section, onUpdate }: PracticeProps) {
   // Recording keys stay the same when a learning record is updated.
-  const dialogues = script.sections.flatMap(({ entries }, sectionIndex) => entries.filter(isDialogue)
-    .map((entry) => ({ entry, sectionIndex })))
-  const [originalDialogues] = useState(() => dialogues.map(({ entry }) => entry))
+  const [originalDialogues] = useState(() => section.entries.filter(isDialogue))
   const [recordings, setRecordings] = useState<Map<string, File> | null>(null)
   const [saving, setSaving] = useState(false)
   const [hidden, setHidden] = useState(false)
+  const [informationExpanded, setInformationExpanded] = useState(true)
   const [error, setError] = useState('')
   const [readingEditor, setReadingEditor] = useState<{ id: string; sectionId: string; number: string; text: string; reading: string } | null>(null)
   const [readingError, setReadingError] = useState('')
+  const [audioEditor, setAudioEditor] = useState<{ id: string; number: string; text: string; speaker?: string; existingFile?: File; initialMode: 'file' | 'record' } | null>(null)
   const [playingId, setPlayingId] = useState<string | null>(null)
   const [continuousPlayback, setContinuousPlayback] = useState(false)
   const [playbackRate, setPlaybackRate] = useState(1)
@@ -72,10 +72,7 @@ export function Practice({ script, section, onUpdate }: PracticeProps) {
   const virtualizer = useRef<VirtuosoHandle>(null)
   const player = useRef<HTMLAudioElement>(null)
   const playback = useRef<Playback | null>(null)
-  const recordingControls = useRef<HTMLDivElement>(null)
-  const previousRecordingId = useRef<string | null>(null)
-  const microphone = useDialogueRecorder(section.id, storeAudio, setError)
-  const recordingId = microphone.capture?.dialogueId
+  const microphoneSupported = typeof navigator.mediaDevices?.getUserMedia === 'function' && typeof MediaRecorder === 'function'
   const speechSupported = typeof window.speechSynthesis?.speak === 'function'
     && typeof SpeechSynthesisUtterance === 'function'
 
@@ -139,16 +136,6 @@ export function Practice({ script, section, onUpdate }: PracticeProps) {
   }, [])
 
   useEffect(() => {
-    const previousId = previousRecordingId.current
-    previousRecordingId.current = recordingId ?? null
-    const frame = requestAnimationFrame(() => {
-      if (recordingId) recordingControls.current?.focus()
-      else if (previousId) focusDialogueMenu(viewport, previousId)
-    })
-    return () => cancelAnimationFrame(frame)
-  }, [recordingId, viewport])
-
-  useEffect(() => {
     if (playback.current && playback.current.sectionId !== section.id) {
       stopPlayback()
     }
@@ -159,6 +146,7 @@ export function Practice({ script, section, onUpdate }: PracticeProps) {
     setSearchTargetId(null)
     setReadingEditor(null)
     setReadingError('')
+    setAudioEditor(null)
   }, [section.id])
 
   useEffect(() => {
@@ -182,7 +170,7 @@ export function Practice({ script, section, onUpdate }: PracticeProps) {
 
   function playTracks([track, ...remaining]: Track[], rate = playbackRate, continuous = false) {
     const audio = player.current
-    if (!audio || !track || microphone.capture) return
+    if (!audio || !track || audioEditor) return
 
     stopPlayback()
     setPlayingId(track.entryId)
@@ -288,27 +276,8 @@ export function Practice({ script, section, onUpdate }: PracticeProps) {
     setRecordings((files) => new Map(files).set(dialogueId, file))
   }
 
-  async function upload(dialogueId: string, file: File) {
-    if (!recordings || saving || microphone.capture) return
-    if (file.size === 0 || (!file.type.startsWith('audio/') && !/\.(aac|flac|m4a|mp3|oga|ogg|opus|wav|webm)$/i.test(file.name))) {
-      setError('再生する音声ファイルを選んでください。')
-      return
-    }
-
-    setSaving(true)
-    setError('')
-    try {
-      await storeAudio(dialogueId, file)
-    } catch {
-      setError('音声を保存できませんでした。ブラウザの空き容量を確認してください。')
-    } finally {
-      setSaving(false)
-      requestAnimationFrame(() => focusDialogueMenu(viewport, dialogueId))
-    }
-  }
-
   async function removeAudio(dialogueId: string, number: string) {
-    if (!recordings?.has(dialogueId) || saving || microphone.capture) return
+    if (!recordings?.has(dialogueId) || saving || audioEditor) return
     if (!window.confirm(`セリフ ${number} の登録音声を削除しますか？`)) return
 
     setSaving(true)
@@ -329,6 +298,12 @@ export function Practice({ script, section, onUpdate }: PracticeProps) {
     }
   }
 
+  function closeAudioEditor() {
+    const id = audioEditor?.id
+    setAudioEditor(null)
+    requestAnimationFrame(() => { if (id) focusDialogueMenu(viewport, id) })
+  }
+
   function closeReadingEditor() {
     if (saving) return
     const id = readingEditor?.id
@@ -338,7 +313,7 @@ export function Practice({ script, section, onUpdate }: PracticeProps) {
   }
 
   async function saveReading(dialogueId: string, targetSectionId: string, reading: string, fromEditor = false) {
-    if (saving || microphone.capture) return
+    if (saving || audioEditor) return
     setSaving(true)
     setReadingError('')
     setError('')
@@ -378,33 +353,43 @@ export function Practice({ script, section, onUpdate }: PracticeProps) {
     <>
       <div className="practice-controls" role="region" aria-label="セクション情報と操作" tabIndex={0}>
         <section className="panel practice-heading" aria-labelledby="practice-title">
-          <h2 id="practice-title">{section.title}</h2>
-          {section.setting && (
-            <div className="section-setting">
-              <h3>舞台設定</h3>
-              <p className="muted setting-text">{section.setting}</p>
-            </div>
-          )}
-          <div className="study-row">
-            <p className="muted">
-              練習 {section.practiceCount} 回
-              {section.lastPracticedAt !== null && ` ・ 前回 ${practiceDate.format(section.lastPracticedAt)}`}
-            </p>
-            <div className="actions">
-              <IconButton label="練習を記録" disabled={saving} onClick={() => void record(section.id, 'practice')}>
-                <IconCalendarPlus aria-hidden="true" />
-              </IconButton>
-              <IconButton className="memorized-action" label="覚えた" disabled={saving} aria-pressed={section.memorized}
-                onClick={() => void record(section.id, 'toggle-memorized')}>
-                <IconSquareCheck aria-hidden="true" stroke={section.memorized ? 2.5 : 1.5} />
-              </IconButton>
-            </div>
+          <div className="practice-heading-row">
+            <h2 id="practice-title">{section.title}</h2>
+            <IconButton label={informationExpanded ? 'セクション情報を折りたたむ' : 'セクション情報を展開'}
+              aria-expanded={informationExpanded} aria-controls="practice-information"
+              onClick={() => setInformationExpanded(!informationExpanded)}>
+              {informationExpanded ? <IconChevronUp aria-hidden="true" /> : <IconChevronDown aria-hidden="true" />}
+            </IconButton>
           </div>
-          {!speechSupported && (
-            <p className="muted playback-note" role="status">
-              このブラウザでは読み上げを利用できないため、このセクション内の登録済み音声を再生します。
-            </p>
-          )}
+          <div id="practice-information" className="practice-information" hidden={!informationExpanded}
+            role="region" aria-label="舞台設定と練習記録" tabIndex={0}>
+            {section.setting && (
+              <div className="section-setting">
+                <h3>舞台設定</h3>
+                <p className="muted setting-text">{section.setting}</p>
+              </div>
+            )}
+            <div className="study-row">
+              <p className="muted">
+                練習 {section.practiceCount} 回
+                {section.lastPracticedAt !== null && ` ・ 前回 ${practiceDate.format(section.lastPracticedAt)}`}
+              </p>
+              <div className="actions">
+                <IconButton label="練習を記録" disabled={saving} onClick={() => void record(section.id, 'practice')}>
+                  <IconCalendarPlus aria-hidden="true" />
+                </IconButton>
+                <IconButton className="memorized-action" label="覚えた" disabled={saving} aria-pressed={section.memorized}
+                  onClick={() => void record(section.id, 'toggle-memorized')}>
+                  <IconSquareCheck aria-hidden="true" stroke={section.memorized ? 2.5 : 1.5} />
+                </IconButton>
+              </div>
+            </div>
+            {!speechSupported && (
+              <p className="muted playback-note" role="status">
+                このブラウザでは読み上げを利用できないため、このセクション内の登録済み音声を再生します。
+              </p>
+            )}
+          </div>
         </section>
 
         <audio ref={player} onEnded={() => {
@@ -417,29 +402,6 @@ export function Practice({ script, section, onUpdate }: PracticeProps) {
         }} />
 
         {error && <p className="panel error" role="alert">{error}</p>}
-        {!microphone.supported && section.entries.some(isDialogue) && (
-          <p className="muted">この環境ではマイク録音を利用できません。音声ファイルは登録できます。</p>
-        )}
-        {microphone.capture && (
-          <div ref={recordingControls} className="panel active-recording" role="region" aria-label="録音操作" tabIndex={-1}>
-            <p role="status">セリフ {entryNumbers.get(microphone.capture.dialogueId) ?? ''} ・ {
-              microphone.capture.phase === 'requesting' ? 'マイクの許可を待っています…'
-                : microphone.capture.phase === 'recording' ? '録音中' : '録音を保存中…'
-            }</p>
-            <div className="actions">
-              {microphone.capture.phase === 'recording' && (
-                <IconButton className="primary" label="録音を停止して保存" onClick={microphone.finish}>
-                  <IconPlayerStop aria-hidden="true" />
-                </IconButton>
-              )}
-              {microphone.capture.phase !== 'saving' && (
-                <IconButton label="録音をキャンセル" onClick={microphone.cancel}>
-                  <IconX aria-hidden="true" />
-                </IconButton>
-              )}
-            </div>
-          </div>
-        )}
         <div className="script-toolbar">
           <div className="script-search" role="search" aria-label="台本本文・セリフ番号を検索">
             <label className="visually-hidden" htmlFor="practice-script-search">セクション内を検索</label>
@@ -482,7 +444,7 @@ export function Practice({ script, section, onUpdate }: PracticeProps) {
             <span className="visually-hidden" id="playback-rate-help">
               速度はブラウザ読み上げに適用されます。読み上げ中に変更すると現在のセリフを先頭から再開します。登録音声は常に等倍で再生します。
             </span>
-            <IconButton className="playback-action" label="このセクションを連続再生" disabled={!tracks.size || !!microphone.capture}
+            <IconButton className="playback-action" label="このセクションを連続再生" disabled={!tracks.size || !!audioEditor}
               onClick={() => startPlayback([...tracks.values()], true)}>
               <IconPlaylist aria-hidden="true" />
             </IconButton>
@@ -505,6 +467,10 @@ export function Practice({ script, section, onUpdate }: PracticeProps) {
             itemContent={(index, entry) => renderEntry(entry, index)} />
         )}
       </ScrollArea>
+      {audioEditor && <AudioRegistration key={audioEditor.id} entryId={audioEditor.id}
+        number={audioEditor.number} text={audioEditor.text} speaker={audioEditor.speaker}
+        existingFile={audioEditor.existingFile} initialMode={audioEditor.initialMode}
+        onRegister={(file) => storeAudio(audioEditor.id, file)} onClose={closeAudioEditor} />}
       <Modal opened={!!readingEditor} onClose={closeReadingEditor} title={`セリフ ${readingEditor?.number ?? ''} の読み方`}
         returnFocus={false} closeOnEscape={!saving} closeOnClickOutside={!saving} withCloseButton={!saving}
         transitionProps={{ duration: 0 }}>
@@ -557,26 +523,30 @@ export function Practice({ script, section, onUpdate }: PracticeProps) {
                   </h3>
                   <div className="actions dialogue-actions">
                     <IconButton className="playback-action" label={playing ? `セリフ ${number} を停止` : track?.kind === 'speech' ? `${track.label} を読み上げ` : `${track?.label ?? `セリフ ${number}`} を再生`}
-                      disabled={!track || !!microphone.capture} onClick={() => {
+                      disabled={!track || !!audioEditor} onClick={() => {
                         if (playing) stopPlayback()
                         else if (track) startPlayback([track])
                       }}>
                       {playing ? <IconPlayerStop aria-hidden="true" /> : <IconPlayerPlay aria-hidden="true" />}
                     </IconButton>
                     <DialogueMenu entryId={entry.id} number={number} viewport={viewport}
-                      hasReading={!!entry.reading?.trim()} hasAudio={!!file} disabled={saving || !!microphone.capture}
-                      audioReady={!!recordings} microphoneSupported={microphone.supported}
+                      hasReading={!!entry.reading?.trim()} hasAudio={!!file} disabled={saving || !!audioEditor}
+                      audioReady={!!recordings} microphoneSupported={microphoneSupported}
                       onEditReading={() => {
                         setReadingError('')
                         setReadingEditor({ id: entry.id, sectionId: section.id, number, text: entry.text, reading: entry.reading ?? '' })
                       }}
                       onDeleteReading={() => void saveReading(entry.id, section.id, '')}
-                      onUpload={(selected) => void upload(entry.id, selected)}
+                      onOpenAudio={() => {
+                        stopPlayback()
+                        setError('')
+                        setAudioEditor({ id: entry.id, number, text: entry.text, speaker, existingFile: file, initialMode: 'file' })
+                      }}
                       onDeleteAudio={() => void removeAudio(entry.id, number)}
                       onRecord={() => {
                         stopPlayback()
                         setError('')
-                        void microphone.start(entry.id, number)
+                        setAudioEditor({ id: entry.id, number, text: entry.text, speaker, existingFile: file, initialMode: 'record' })
                       }} />
                   </div>
                 </div>

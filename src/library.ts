@@ -190,6 +190,30 @@ export async function listScripts(): Promise<Script[]> {
     .sort((a, b) => b.createdAt - a.createdAt || a.title.localeCompare(b.title, 'ja'))
 }
 
+export function scriptRecordingIds(stored: StoredScript): string[] {
+  // The recordings store uses entry IDs, including the original IDs in legacy scripts.
+  return [...new Set(normalizeScript(stored).sections.flatMap(({ entries }) => entries.map(({ id }) => id)))]
+}
+
+export async function deleteScript(scriptId: string): Promise<void> {
+  const database = await openDatabase()
+  const transaction = database.transaction(['scripts', 'recordings'], 'readwrite')
+  const finished = finishWrite(transaction)
+  const scripts = transaction.objectStore('scripts')
+  const recordings = transaction.objectStore('recordings')
+  const request = scripts.get(scriptId)
+  request.onsuccess = () => {
+    try {
+      const stored: StoredScript | undefined = request.result
+      if (stored) scriptRecordingIds(stored).forEach((id) => recordings.delete(id))
+      scripts.delete(scriptId)
+    } catch {
+      transaction.abort()
+    }
+  }
+  await finished
+}
+
 export async function addScript(
   title: string,
   sections: DraftSection[],

@@ -24,7 +24,7 @@ interface DialogueMenuProps {
   microphoneSupported: boolean
   onEditReading: () => void
   onDeleteReading: () => void
-  onUpload: (file: File) => void
+  onOpenAudio: () => void
   onRecord: () => void
   onDeleteAudio: () => void
 }
@@ -34,7 +34,6 @@ export function DialogueMenu(props: DialogueMenuProps) {
   const [detached, setDetached] = useState(false)
   const trigger = useRef<HTMLButtonElement>(null)
   const dropdown = useRef<HTMLDivElement>(null)
-  const input = useRef<HTMLInputElement>(null)
   const ownsFocus = useRef(false)
 
   useEffect(() => {
@@ -105,22 +104,15 @@ export function DialogueMenu(props: DialogueMenuProps) {
         {props.hasReading && <Menu.Item onClick={props.onDeleteReading}>読み方を削除</Menu.Item>}
         <Menu.Divider />
         <Menu.Item disabled={!props.audioReady} leftSection={<IconUpload size={18} aria-hidden="true" />}
-          onClick={() => input.current?.click()}>{props.hasAudio ? '音声を差し替え' : '音声を登録'}</Menu.Item>
+          onClick={() => { setDetached(true); props.onOpenAudio() }}>{props.hasAudio ? '音声を差し替え' : '音声を登録'}</Menu.Item>
         {props.microphoneSupported && <Menu.Item disabled={!props.audioReady}
-          leftSection={<IconMicrophone size={18} aria-hidden="true" />} onClick={props.onRecord}>
+          leftSection={<IconMicrophone size={18} aria-hidden="true" />}
+          onClick={() => { setDetached(true); props.onRecord() }}>
           {props.hasAudio ? '録音で差し替え' : '録音'}
         </Menu.Item>}
         {props.hasAudio && <Menu.Item color="red" leftSection={<IconTrash size={18} aria-hidden="true" />}
           onClick={props.onDeleteAudio}>登録音声を削除</Menu.Item>}
       </Menu.Dropdown>
     </Menu>
-    <input ref={input} hidden aria-hidden="true" type="file" tabIndex={-1}
-      accept="audio/*,.m4a,.webm,.opus" disabled={props.disabled || !props.audioReady}
-      aria-label={`セリフ ${props.number} の音声を${props.hasAudio ? '差し替え' : '登録'}`}
-      onChange={(event) => {
-        const file = event.currentTarget.files?.[0]
-        event.currentTarget.value = ''
-        if (file) props.onUpload(file)
-      }} />
   </>
 }
