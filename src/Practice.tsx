@@ -1,20 +1,24 @@
-import { IconCheckbox, IconDeviceFloppy, IconEye, IconEyeOff, IconMicrophone, IconPlayerPlay, IconPlaylist, IconPlayerStop, IconSquare, IconTrash, IconUpload, IconX } from '@tabler/icons-react'
+import { IconChevronDown, IconChevronUp, IconCheckbox, IconDeviceFloppy, IconEye, IconEyeOff, IconMicrophone, IconPlayerPlay, IconPlaylist, IconPlayerStop, IconSquare, IconTrash, IconUpload, IconX } from '@tabler/icons-react'
 import { IconButton, IconHint } from './IconAction'
+import { findScriptMatches } from './scriptSearch'
 import { ScrollArea } from '@mantine/core'
 import { Virtuoso, type VirtuosoHandle } from 'react-virtuoso'
-import { forwardRef, useCallback, useEffect, useLayoutEffect, useRef, useState, type HTMLAttributes } from 'react'
+import { forwardRef, useCallback, useEffect, useMemo, useRef, useState, type HTMLAttributes } from 'react'
 import { deleteRecording, isDialogue, loadRecordings, saveRecording, updateSection, practiceDate, type Script, type ScriptEntry, type Section } from './library'
 import { useDialogueRecorder } from './useDialogueRecorder'
 
 const VirtualList = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>((props, ref) => (
-  <div {...props} ref={ref} className={`script-page ${props.className ?? ''}`} role="list" />
+  <div {...props} ref={ref} style={{ ...props.style, paddingBottom: '30dvh' }}
+    className={`script-page ${props.className ?? ''}`} role="list" />
 ))
 VirtualList.displayName = 'VirtualList'
 
 type Track = {
-  dialogueId: string
-  number: string
+  entryId: string
+  label: string
 } & ({ kind: 'audio'; file: File } | { kind: 'speech'; text: string })
+
+type SearchMatch = { entryId: string; index: number }
 
 type Playback = {
   sectionId: string
@@ -56,9 +60,9 @@ export function Practice({ script, section, onUpdate }: PracticeProps) {
   const [playingId, setPlayingId] = useState<string | null>(null)
   const [playbackStatus, setPlaybackStatus] = useState('')
   const [viewport, setViewport] = useState<HTMLDivElement | null>(null)
-  const [showFullText, setShowFullText] = useState(false)
+  const [searchQuery, setSearchQuery] = useState('')
+  const [searchTargetId, setSearchTargetId] = useState<string | null>(null)
   const virtualizer = useRef<VirtuosoHandle>(null)
-  const pendingScrollAnchor = useRef<{ id: string; offset: number } | null>(null)
   const player = useRef<HTMLAudioElement>(null)
   const playback = useRef<Playback | null>(null)
   const microphone = useDialogueRecorder(section.id, storeAudio, setError)
@@ -83,21 +87,8 @@ export function Practice({ script, section, onUpdate }: PracticeProps) {
     }
   }, [originalDialogues])
 
-  const selectedIndex = script.sections.findIndex(({ id }) => id === section.id)
-  const tracks = new Map<string, Track>()
-  if (recordings) {
-    for (const [index, { entry, sectionIndex }] of dialogues.entries()) {
-      if (sectionIndex !== selectedIndex) continue
-      const details = { dialogueId: entry.id, number: entry.number ?? String(index + 1) }
-      const file = recordings.get(entry.id)
-      if (file) {
-        tracks.set(entry.id, { ...details, kind: 'audio', file })
-      } else if (speechSupported) {
-        tracks.set(entry.id, { ...details, kind: 'speech', text: entry.reading?.trim() || entry.text })
-      }
-    }
-  }
   const entryNumbers = new Map<string, string>()
+  const selectedIndex = script.sections.findIndex(({ id }) => id === section.id)
   let dialogueNumber = dialogues.filter(({ sectionIndex }) => sectionIndex < selectedIndex).length
   for (const entry of section.entries) {
     if (isDialogue(entry)) {
@@ -105,7 +96,25 @@ export function Practice({ script, section, onUpdate }: PracticeProps) {
       entryNumbers.set(entry.id, entry.number ?? String(dialogueNumber))
     }
   }
+  const tracks = new Map<string, Track>()
+  if (recordings) {
+    for (const entry of section.entries) {
+      if (isDialogue(entry)) {
+        const label = `セリフ ${entryNumbers.get(entry.id) ?? ''}`
+        const file = recordings.get(entry.id)
+        if (file) tracks.set(entry.id, { entryId: entry.id, label, kind: 'audio', file })
+        else if (speechSupported) {
+          tracks.set(entry.id, { entryId: entry.id, label, kind: 'speech', text: entry.reading?.trim() || entry.text })
+        }
+      }
+    }
+  }
   const speakerNames = new Map(script.characters?.map(({ id, name }) => [id, name]))
+  const searchMatches = useMemo<SearchMatch[]>(() => {
+    return findScriptMatches(section.entries, searchQuery)
+      .map((index) => ({ entryId: section.entries[index].id, index }))
+  }, [searchQuery, section.entries])
+  const selectedMatchIndex = searchMatches.findIndex(({ entryId }) => entryId === searchTargetId)
 
   const stopPlayback = useCallback((message = '') => {
     const previous = playback.current
@@ -121,35 +130,29 @@ export function Practice({ script, section, onUpdate }: PracticeProps) {
     }
   }, [section.id, stopPlayback])
 
-  useLayoutEffect(() => {
-    const anchor = pendingScrollAnchor.current
-    if (!anchor || !viewport) return
-    pendingScrollAnchor.current = null
+  useEffect(() => {
+    setSearchQuery('')
+    setSearchTargetId(null)
+  }, [section.id])
 
-    const index = section.entries.findIndex((entry) => entry.id === anchor.id)
-    if (index < 0) return
-
-    const restoreOffset = () => {
-      const row = [...viewport.querySelectorAll<HTMLElement>('[data-entry-id]')]
-        .find((element) => element.dataset.entryId === anchor.id)
-      if (row) viewport.scrollTop += row.getBoundingClientRect().top - viewport.getBoundingClientRect().top - anchor.offset
-    }
-
-    if (showFullText) {
-      restoreOffset()
+  useEffect(() => {
+    if (!searchMatches.length) {
+      if (searchTargetId !== null) setSearchTargetId(null)
       return
     }
-
-    virtualizer.current?.scrollToIndex({ index, align: 'start', behavior: 'auto' })
-    requestAnimationFrame(() => requestAnimationFrame(restoreOffset))
-  }, [showFullText, viewport, section.entries])
+    if (selectedMatchIndex >= 0) return
+    const first = searchMatches[0]
+    setSearchTargetId(first.entryId)
+    setHidden(false)
+    virtualizer.current?.scrollToIndex({ index: first.index, align: 'center', behavior: 'auto' })
+  }, [searchMatches, searchTargetId, selectedMatchIndex])
 
   function playTracks([track, ...remaining]: Track[]) {
     const audio = player.current
     if (!audio || !track || microphone.capture) return
 
     stopPlayback()
-    setPlayingId(track.dialogueId)
+    setPlayingId(track.entryId)
     if (track.kind === 'speech') {
       const utterance = new SpeechSynthesisUtterance(track.text)
       utterance.lang = 'ja-JP'
@@ -157,11 +160,11 @@ export function Practice({ script, section, onUpdate }: PracticeProps) {
       utterance.voice = japanese.find(({ localService }) => localService) ?? japanese[0] ?? null
       const current: Playback = { kind: 'speech', utterance, sectionId: section.id, remaining }
       playback.current = current
-      setPlaybackStatus(`セリフ ${track.number} を読み上げ中`)
+      setPlaybackStatus(`${track.label} を読み上げ中`)
       utterance.onend = () => { if (playback.current === current) nextTrack() }
       const speechFailed = () => {
         if (playback.current !== current) return
-        setError(`セリフ ${track.number} を読み上げられませんでした。端末の日本語音声設定を確認するか、音声を登録してください。`)
+        setError(`${track.label} を読み上げられませんでした。端末の日本語音声設定を確認するか、音声を登録してください。`)
         nextTrack()
       }
       utterance.onerror = speechFailed
@@ -177,7 +180,7 @@ export function Practice({ script, section, onUpdate }: PracticeProps) {
     const current: Playback = { kind: 'audio', url, sectionId: section.id, remaining }
     playback.current = current
     audio.src = url
-    setPlaybackStatus(`セリフ ${track.number} を再生中`)
+    setPlaybackStatus(`${track.label} を再生中`)
     void audio.play().catch(() => {
       if (playback.current === current) {
         stopPlayback()
@@ -191,20 +194,40 @@ export function Practice({ script, section, onUpdate }: PracticeProps) {
     playTracks(queue)
   }
 
-  function toggleFullText() {
-    if (viewport) {
-      const top = viewport.getBoundingClientRect().top
-      const anchor = [...viewport.querySelectorAll<HTMLElement>('[data-entry-id]')]
-        .map((element) => ({ element, rect: element.getBoundingClientRect() }))
-        .find(({ rect }) => rect.bottom > top)
-      if (anchor) {
-        pendingScrollAnchor.current = {
-          id: anchor.element.dataset.entryId ?? '',
-          offset: anchor.rect.top - top,
-        }
+  function scrollToEntry(match: SearchMatch, behavior: 'auto' | 'smooth' = 'auto') {
+    virtualizer.current?.scrollToIndex({ index: match.index, align: 'start', behavior })
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const row = [...(viewport?.querySelectorAll<HTMLElement>('[data-entry-id]') ?? [])]
+        .find((element) => element.dataset.entryId === match.entryId)
+      if (!row || !viewport) return
+      const viewportTop = viewport.getBoundingClientRect().top
+      const rowRect = row.getBoundingClientRect()
+      if (rowRect.top < viewportTop || rowRect.bottom > viewport.getBoundingClientRect().bottom) {
+        viewport.scrollTop += rowRect.top - viewportTop
       }
+    }))
+  }
+
+  function selectSearchMatch(index: number) {
+    if (!searchMatches.length) return
+    const wrappedIndex = (index + searchMatches.length) % searchMatches.length
+    const match = searchMatches[wrappedIndex]
+    setSearchTargetId(match.entryId)
+    setHidden(false)
+    scrollToEntry(match)
+  }
+
+  function updateSearch(value: string) {
+    setSearchQuery(value)
+    const matches = findScriptMatches(section.entries, value)
+    if (!matches.length) {
+      setSearchTargetId(null)
+      return
     }
-    setShowFullText((value) => !value)
+    const index = matches[0]
+    setSearchTargetId(section.entries[index].id)
+    setHidden(false)
+    scrollToEntry({ entryId: section.entries[index].id, index })
   }
 
   function nextTrack() {
@@ -302,19 +325,6 @@ export function Practice({ script, section, onUpdate }: PracticeProps) {
             </IconButton>
           </div>
         </div>
-        <div className="actions playback-actions">
-          <IconButton className="playback-action" label="このセクションを連続再生" disabled={!tracks.size || !!microphone.capture}
-            onClick={() => startPlayback([...tracks.values()])}>
-            <IconPlaylist aria-hidden="true" />
-          </IconButton>
-          <IconButton className="playback-action" label="再生を停止" disabled={!playingId} onClick={() => stopPlayback('再生を停止しました。')}>
-            <IconPlayerStop aria-hidden="true" />
-          </IconButton>
-          <IconButton label={hidden ? 'セリフを表示' : 'セリフを隠す'} disabled={!section.entries.some(isDialogue)}
-            onClick={() => setHidden(!hidden)}>
-            {hidden ? <IconEyeOff aria-hidden="true" /> : <IconEye aria-hidden="true" />}
-          </IconButton>
-        </div>
         {(playbackStatus || !speechSupported) && (
           <p className="muted playback-note" role="status">
             {playbackStatus || 'このブラウザでは読み上げを利用できないため、このセクション内の登録済み音声を再生します。'}
@@ -355,18 +365,49 @@ export function Practice({ script, section, onUpdate }: PracticeProps) {
           </div>
         </div>
       )}
-      <div className="script-view-tools">
-        <button type="button" className="full-text-toggle" aria-pressed={showFullText}
-          onClick={toggleFullText}>
-          {showFullText ? '仮想スクロールに戻す' : '全文を表示（検索・読み上げ用）'}
-        </button>
+      <div className="script-toolbar">
+        <div className="script-search" role="search" aria-label="台本本文を検索">
+          <label className="visually-hidden" htmlFor="practice-script-search">セクション内を検索</label>
+          <input id="practice-script-search" type="search" value={searchQuery}
+            placeholder="本文を検索" autoComplete="off" onChange={(event) => updateSearch(event.currentTarget.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') updateSearch('')
+              if (event.key === 'Enter' && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) {
+                event.preventDefault()
+                selectSearchMatch(selectedMatchIndex + 1)
+              }
+            }} />
+          <span className="search-count" role="status" aria-live="polite" aria-atomic="true">
+            {searchQuery.trim() ? searchMatches.length
+              ? `${selectedMatchIndex + 1} / ${searchMatches.length} 件`
+              : '一致なし' : ''}
+          </span>
+          <IconButton label="前の一致" disabled={!searchMatches.length}
+            onClick={() => selectSearchMatch((selectedMatchIndex < 0 ? 0 : selectedMatchIndex) - 1)}>
+            <IconChevronUp aria-hidden="true" />
+          </IconButton>
+          <IconButton label="次の一致" disabled={!searchMatches.length}
+            onClick={() => selectSearchMatch(selectedMatchIndex + 1)}>
+            <IconChevronDown aria-hidden="true" />
+          </IconButton>
+        </div>
+        <div className="actions playback-actions">
+          <IconButton className="playback-action" label="このセクションを連続再生" disabled={!tracks.size || !!microphone.capture}
+            onClick={() => startPlayback([...tracks.values()])}>
+            <IconPlaylist aria-hidden="true" />
+          </IconButton>
+          <IconButton className="playback-action" label="再生を停止" disabled={!playingId} onClick={() => stopPlayback('再生を停止しました。')}>
+            <IconPlayerStop aria-hidden="true" />
+          </IconButton>
+          <IconButton label={hidden ? 'セリフを表示' : 'セリフを隠す'} disabled={!section.entries.some(isDialogue)}
+            onClick={() => setHidden(!hidden)}>
+            {hidden ? <IconEyeOff aria-hidden="true" /> : <IconEye aria-hidden="true" />}
+          </IconButton>
+        </div>
       </div>
       <ScrollArea className="script-scroll" type="auto" viewportRef={setViewport}
         viewportProps={{ role: 'region', 'aria-label': `${section.title}の台本本文`, tabIndex: 0 }}>
-        {(showFullText || !viewport) && <ol className="script-page" role="list">
-          {section.entries.map((entry, index) => renderEntry(entry, index))}
-        </ol>}
-        {!showFullText && viewport && (
+        {viewport && (
           <Virtuoso ref={virtualizer} data={section.entries} customScrollParent={viewport} useWindowScroll={false}
             components={{ List: VirtualList }}
             computeItemKey={(_index, entry) => entry.id}
@@ -379,7 +420,9 @@ export function Practice({ script, section, onUpdate }: PracticeProps) {
   function renderEntry(entry: ScriptEntry, _index: number) {
             if (!isDialogue(entry)) {
               return (
-                <li key={entry.id} data-entry-id={entry.id} className="stage-direction">
+                <li key={entry.id} data-entry-id={entry.id}
+                  className={entry.id === searchTargetId ? 'stage-direction is-search-current' : entry.id === playingId ? 'stage-direction is-playing' : 'stage-direction'}
+                  aria-current={entry.id === searchTargetId ? 'true' : undefined}>
                   <span className="visually-hidden">ト書き</span>
                   <p>{entry.text}</p>
                 </li>
@@ -392,7 +435,9 @@ export function Practice({ script, section, onUpdate }: PracticeProps) {
             const track = tracks.get(entry.id)
             const playing = playingId === entry.id
             return (
-              <li key={entry.id} data-entry-id={entry.id} className={playing ? 'dialogue is-playing' : 'dialogue'}>
+              <li key={entry.id} data-entry-id={entry.id}
+                className={[playing ? 'dialogue is-playing' : 'dialogue', entry.id === searchTargetId ? 'is-search-current' : ''].join(' ')}
+                aria-current={entry.id === searchTargetId ? 'true' : undefined}>
                 <div className="dialogue-header">
                   <h3 className="dialogue-heading">
                     <span className="dialogue-number">
@@ -409,7 +454,7 @@ export function Practice({ script, section, onUpdate }: PracticeProps) {
                         <IconTrash aria-hidden="true" />
                       </IconButton>
                     )}
-                    <IconButton className="playback-action" label={track?.kind === 'speech' ? `セリフ ${number} を読み上げ` : `セリフ ${number} を再生`}
+                    <IconButton className="playback-action" label={track?.kind === 'speech' ? `${track.label} を読み上げ` : `${track?.label ?? `セリフ ${number}`} を再生`}
                       disabled={!track || !!microphone.capture} onClick={() => {
                         if (track) startPlayback([track])
                       }}>
