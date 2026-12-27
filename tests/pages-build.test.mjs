@@ -18,13 +18,18 @@ test('the Pages entry point references its built JavaScript under /book_memorize
 test('the Pages artifacts exclude the development sample and its button', async () => {
   const dist = new URL('../dist/', import.meta.url)
   const sample = await readFile(new URL('../src/samples/until-the-rain-stops.txt', import.meta.url), 'utf8')
+  const layoutSample = await readFile(new URL('../src/samples/layout-stress-test.md', import.meta.url), 'utf8')
   const sampleOpening = sample.split(/\r?\n/).find((line) => line.startsWith('（'))
+  const layoutSampleMarker = '海辺の記録館で夜番を続ける編集主任・桐生紗也香'
   assert.ok(sampleOpening)
+  assert.ok(layoutSample.includes(layoutSampleMarker))
 
   const entries = await readdir(dist, { recursive: true, withFileTypes: true })
   for (const entry of entries.filter((item) => item.isFile())) {
     const artifact = await readFile(join(entry.parentPath, entry.name), 'utf8')
     assert.ok(!artifact.includes(sampleOpening), `Sample text leaked into ${entry.name}`)
     assert.ok(!artifact.includes('サンプル台本を開く'), `Sample button leaked into ${entry.name}`)
+    assert.ok(!artifact.includes(layoutSampleMarker), `Layout sample text leaked into ${entry.name}`)
+    assert.ok(!artifact.includes('長文表示確認用台本を開く'), `Layout sample button leaked into ${entry.name}`)
   }
 })

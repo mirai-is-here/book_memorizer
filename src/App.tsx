@@ -3,11 +3,15 @@ import { addScript, listScripts, parseScript, type Script } from './library'
 import { Practice } from './Practice'
 import { ScriptOverview } from './ScriptOverview'
 import { ScriptImport } from './ScriptImport'
+import { parseScriptMarkdown } from './scriptMarkdown'
 import { readRoute, scriptHref } from './routes'
 
 const sampleId = 'sample:until-the-rain-stops'
 const loadSample = import.meta.env.MODE === 'development'
   ? () => import('./samples/until-the-rain-stops.txt?raw')
+  : undefined
+const loadLayoutTestSample = import.meta.env.MODE === 'development'
+  ? () => import('./samples/layout-stress-test.md?raw')
   : undefined
 
 interface ScriptFormProps {
@@ -128,6 +132,26 @@ export function App() {
     }
   }
 
+  async function openLayoutTestSample() {
+    if (!loadLayoutTestSample || !scripts || openingSample) return
+    setError('')
+    setOpeningSample(true)
+    try {
+      const { default: sampleText } = await loadLayoutTestSample()
+      const document = parseScriptMarkdown(sampleText)
+      const sample = await addScript(document.title, document.sections, {
+        savedId: 'sample:layout-stress-test',
+        setting: document.setting,
+        characters: document.characters,
+      })
+      openScript(sample)
+    } catch {
+      setError('表示確認用の台本を保存できませんでした。ブラウザの保存設定や空き容量を確認してください。')
+    } finally {
+      setOpeningSample(false)
+    }
+  }
+
   return (
     <>
       <header className="site-header">
@@ -183,6 +207,11 @@ export function App() {
                   {loadSample && (
                     <button type="button" disabled={openingSample} onClick={() => void openSample()}>
                       {openingSample ? '読み込み中…' : 'サンプル台本を開く'}
+                    </button>
+                  )}
+                  {loadLayoutTestSample && (
+                    <button type="button" disabled={openingSample} onClick={() => void openLayoutTestSample()}>
+                      {openingSample ? '読み込み中…' : '長文表示確認用台本を開く'}
                     </button>
                   )}
                   <a className="button-link primary" href="#/new">＋ 台本を登録</a>

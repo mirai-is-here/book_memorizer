@@ -246,16 +246,16 @@ export function Practice({ script, section, onUpdate }: PracticeProps) {
           </div>
         </div>
         <div className="actions playback-actions">
-          <IconButton className="primary" label="このセクションを連続再生" disabled={!tracks.size || !!microphone.capture}
+          <IconButton className="playback-action" label="このセクションを連続再生" disabled={!tracks.size || !!microphone.capture}
             onClick={() => startPlayback([...tracks.values()])}>
             <IconPlaylist aria-hidden="true" />
           </IconButton>
-          <IconButton label="再生を停止" disabled={!playingId} onClick={() => stopPlayback('再生を停止しました。')}>
+          <IconButton className="playback-action" label="再生を停止" disabled={!playingId} onClick={() => stopPlayback('再生を停止しました。')}>
             <IconPlayerStop aria-hidden="true" />
           </IconButton>
           <IconButton label={hidden ? 'セリフを表示' : 'セリフを隠す'} disabled={!section.entries.some(isDialogue)}
             onClick={() => setHidden(!hidden)}>
-            {hidden ? <IconEye aria-hidden="true" /> : <IconEyeOff aria-hidden="true" />}
+            {hidden ? <IconEyeOff aria-hidden="true" /> : <IconEye aria-hidden="true" />}
           </IconButton>
         </div>
         {(playbackStatus || !speechSupported) && (
@@ -299,20 +299,33 @@ export function Practice({ script, section, onUpdate }: PracticeProps) {
             const capture = microphone.capture?.dialogueId === entry.id ? microphone.capture : null
             return (
               <li key={entry.id} className={playing ? 'dialogue is-playing' : 'dialogue'}>
-                <h3 className="dialogue-heading">
-                  {speaker && <span className="speaker">{speaker}</span>}
-                  <span className="dialogue-number">
-                    <span className="visually-hidden">セリフ </span>
-                    {number}
-                  </span>
-                </h3>
-                <p className="passage">
-                  <span className={hidden ? 'reserved-hidden' : undefined}>{entry.text}</span>
-                  <span className={hidden ? 'hidden-passage' : 'hidden-passage reserved-hidden'}>セリフを非表示にしています</span>
-                </p>
-                <div className="recording-row">
-                  <div className="actions">
-                    <IconButton label={track?.kind === 'speech' ? `セリフ ${number} を読み上げ` : `セリフ ${number} を再生`}
+                <div className="dialogue-header">
+                  <h3 className="dialogue-heading">
+                    <span className="dialogue-number">
+                      <span className="visually-hidden">セリフ </span>
+                      {number}
+                    </span>
+                    <span className="speaker">{speaker || <span className="visually-hidden">セリフ {number}</span>}</span>
+                  </h3>
+                  <div className="actions dialogue-actions">
+                    {file && (
+                      <IconButton label={`セリフ ${number} の登録音声を削除`}
+                        disabled={saving || !!microphone.capture}
+                        onClick={() => void removeAudio(entry.id, number)}>
+                        <IconTrash aria-hidden="true" />
+                      </IconButton>
+                    )}
+                    {capture?.phase === 'recording' && (
+                      <IconButton className="primary" label="録音を停止して保存" onClick={microphone.finish}>
+                        <IconPlayerStop aria-hidden="true" />
+                      </IconButton>
+                    )}
+                    {capture && capture.phase !== 'saving' && (
+                      <IconButton label="録音をキャンセル" onClick={microphone.cancel}>
+                        <IconX aria-hidden="true" />
+                      </IconButton>
+                    )}
+                    <IconButton className="playback-action" label={track?.kind === 'speech' ? `セリフ ${number} を読み上げ` : `セリフ ${number} を再生`}
                       disabled={!track || !!microphone.capture} onClick={() => {
                         if (track) startPlayback([track])
                       }}>
@@ -341,28 +354,12 @@ export function Practice({ script, section, onUpdate }: PracticeProps) {
                         <IconMicrophone aria-hidden="true" />
                       </IconButton>
                     )}
-                    <span className={file ? undefined : 'reserved-hidden'}>
-                      <IconButton label={`セリフ ${number} の登録音声を削除`}
-                        disabled={!file || saving || !!microphone.capture}
-                        onClick={() => void removeAudio(entry.id, number)}>
-                        <IconTrash aria-hidden="true" />
-                      </IconButton>
-                    </span>
-                    {capture?.phase === 'recording' && (
-                      <IconButton className="primary" label="録音を停止して保存" onClick={microphone.finish}>
-                        <IconPlayerStop aria-hidden="true" />
-                      </IconButton>
-                    )}
-                    {capture && capture.phase !== 'saving' && (
-                      <IconButton label="録音をキャンセル" onClick={microphone.cancel}>
-                        <IconX aria-hidden="true" />
-                      </IconButton>
-                    )}
                   </div>
-                  <span className="recording-name muted" title={file?.name}>
-                    {file?.name ?? (recordings ? '音声未登録' : '音声を読み込み中…')}
-                  </span>
                 </div>
+                <p className="passage">
+                  <span className={hidden ? 'reserved-hidden' : undefined}>{entry.text}</span>
+                  <span className={hidden ? 'hidden-passage' : 'hidden-passage reserved-hidden'}>セリフを非表示にしています</span>
+                </p>
                 {capture && (
                   <p className="muted playback-note" role="status">
                     {capture.phase === 'requesting' && 'マイクの許可を待っています…'}
