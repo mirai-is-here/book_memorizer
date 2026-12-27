@@ -1,8 +1,15 @@
 import { IconCheckbox, IconDeviceFloppy, IconEye, IconEyeOff, IconMicrophone, IconPlayerPlay, IconPlaylist, IconPlayerStop, IconSquare, IconTrash, IconUpload, IconX } from '@tabler/icons-react'
 import { IconButton, IconHint } from './IconAction'
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { deleteRecording, isDialogue, loadRecordings, saveRecording, updateSection, practiceDate, type Script, type Section } from './library'
+import { ScrollArea } from '@mantine/core'
+import { Virtuoso, type VirtuosoHandle } from 'react-virtuoso'
+import { forwardRef, useCallback, useEffect, useLayoutEffect, useRef, useState, type HTMLAttributes } from 'react'
+import { deleteRecording, isDialogue, loadRecordings, saveRecording, updateSection, practiceDate, type Script, type ScriptEntry, type Section } from './library'
 import { useDialogueRecorder } from './useDialogueRecorder'
+
+const VirtualList = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>((props, ref) => (
+  <div {...props} ref={ref} className={`script-page ${props.className ?? ''}`} role="list" />
+))
+VirtualList.displayName = 'VirtualList'
 
 type Track = {
   dialogueId: string
@@ -48,6 +55,10 @@ export function Practice({ script, section, onUpdate }: PracticeProps) {
   const [error, setError] = useState('')
   const [playingId, setPlayingId] = useState<string | null>(null)
   const [playbackStatus, setPlaybackStatus] = useState('')
+  const [viewport, setViewport] = useState<HTMLDivElement | null>(null)
+  const [showFullText, setShowFullText] = useState(false)
+  const virtualizer = useRef<VirtuosoHandle>(null)
+  const pendingScrollAnchor = useRef<{ id: string; offset: number } | null>(null)
   const player = useRef<HTMLAudioElement>(null)
   const playback = useRef<Playback | null>(null)
   const microphone = useDialogueRecorder(section.id, storeAudio, setError)
@@ -86,7 +97,14 @@ export function Practice({ script, section, onUpdate }: PracticeProps) {
       }
     }
   }
+  const entryNumbers = new Map<string, string>()
   let dialogueNumber = dialogues.filter(({ sectionIndex }) => sectionIndex < selectedIndex).length
+  for (const entry of section.entries) {
+    if (isDialogue(entry)) {
+      dialogueNumber += 1
+      entryNumbers.set(entry.id, entry.number ?? String(dialogueNumber))
+    }
+  }
   const speakerNames = new Map(script.characters?.map(({ id, name }) => [id, name]))
 
   const stopPlayback = useCallback((message = '') => {
@@ -102,6 +120,29 @@ export function Practice({ script, section, onUpdate }: PracticeProps) {
       stopPlayback()
     }
   }, [section.id, stopPlayback])
+
+  useLayoutEffect(() => {
+    const anchor = pendingScrollAnchor.current
+    if (!anchor || !viewport) return
+    pendingScrollAnchor.current = null
+
+    const index = section.entries.findIndex((entry) => entry.id === anchor.id)
+    if (index < 0) return
+
+    const restoreOffset = () => {
+      const row = [...viewport.querySelectorAll<HTMLElement>('[data-entry-id]')]
+        .find((element) => element.dataset.entryId === anchor.id)
+      if (row) viewport.scrollTop += row.getBoundingClientRect().top - viewport.getBoundingClientRect().top - anchor.offset
+    }
+
+    if (showFullText) {
+      restoreOffset()
+      return
+    }
+
+    virtualizer.current?.scrollToIndex({ index, align: 'start', behavior: 'auto' })
+    requestAnimationFrame(() => requestAnimationFrame(restoreOffset))
+  }, [showFullText, viewport, section.entries])
 
   function playTracks([track, ...remaining]: Track[]) {
     const audio = player.current
@@ -148,6 +189,22 @@ export function Practice({ script, section, onUpdate }: PracticeProps) {
   function startPlayback(queue: Track[]) {
     setError('')
     playTracks(queue)
+  }
+
+  function toggleFullText() {
+    if (viewport) {
+      const top = viewport.getBoundingClientRect().top
+      const anchor = [...viewport.querySelectorAll<HTMLElement>('[data-entry-id]')]
+        .map((element) => ({ element, rect: element.getBoundingClientRect() }))
+        .find(({ rect }) => rect.bottom > top)
+      if (anchor) {
+        pendingScrollAnchor.current = {
+          id: anchor.element.dataset.entryId ?? '',
+          offset: anchor.rect.top - top,
+        }
+      }
+    }
+    setShowFullText((value) => !value)
   }
 
   function nextTrack() {
@@ -278,27 +335,64 @@ export function Practice({ script, section, onUpdate }: PracticeProps) {
       {!microphone.supported && section.entries.some(isDialogue) && (
         <p className="muted">この環境ではマイク録音を利用できません。音声ファイルは登録できます。</p>
       )}
-      <div className="script-scroll" role="region" aria-label={`${section.title}の台本本文`} tabIndex={0}>
-        <ol className="script-page" role="list">
-          {section.entries.map((entry) => {
+      {microphone.capture && (
+        <div className="panel active-recording" role="region" aria-label="録音操作">
+          <p role="status">セリフ {entryNumbers.get(microphone.capture.dialogueId) ?? ''} ・ {
+            microphone.capture.phase === 'requesting' ? 'マイクの許可を待っています…'
+              : microphone.capture.phase === 'recording' ? '録音中' : '録音を保存中…'
+          }</p>
+          <div className="actions">
+            {microphone.capture.phase === 'recording' && (
+              <IconButton className="primary" label="録音を停止して保存" onClick={microphone.finish}>
+                <IconPlayerStop aria-hidden="true" />
+              </IconButton>
+            )}
+            {microphone.capture.phase !== 'saving' && (
+              <IconButton label="録音をキャンセル" onClick={microphone.cancel}>
+                <IconX aria-hidden="true" />
+              </IconButton>
+            )}
+          </div>
+        </div>
+      )}
+      <div className="script-view-tools">
+        <button type="button" className="full-text-toggle" aria-pressed={showFullText}
+          onClick={toggleFullText}>
+          {showFullText ? '仮想スクロールに戻す' : '全文を表示（検索・読み上げ用）'}
+        </button>
+      </div>
+      <ScrollArea className="script-scroll" type="auto" viewportRef={setViewport}
+        viewportProps={{ role: 'region', 'aria-label': `${section.title}の台本本文`, tabIndex: 0 }}>
+        {(showFullText || !viewport) && <ol className="script-page" role="list">
+          {section.entries.map((entry, index) => renderEntry(entry, index))}
+        </ol>}
+        {!showFullText && viewport && (
+          <Virtuoso ref={virtualizer} data={section.entries} customScrollParent={viewport} useWindowScroll={false}
+            components={{ List: VirtualList }}
+            computeItemKey={(_index, entry) => entry.id}
+            itemContent={(index, entry) => renderEntry(entry, index)} />
+        )}
+      </ScrollArea>
+    </>
+  )
+
+  function renderEntry(entry: ScriptEntry, _index: number) {
             if (!isDialogue(entry)) {
               return (
-                <li key={entry.id} className="stage-direction">
+                <li key={entry.id} data-entry-id={entry.id} className="stage-direction">
                   <span className="visually-hidden">ト書き</span>
                   <p>{entry.text}</p>
                 </li>
               )
             }
 
-            dialogueNumber += 1
-            const number = entry.number ?? String(dialogueNumber)
+            const number = entryNumbers.get(entry.id) ?? ''
             const speaker = entry.speakerId ? speakerNames.get(entry.speakerId) : entry.speaker
             const file = recordings?.get(entry.id)
             const track = tracks.get(entry.id)
             const playing = playingId === entry.id
-            const capture = microphone.capture?.dialogueId === entry.id ? microphone.capture : null
             return (
-              <li key={entry.id} className={playing ? 'dialogue is-playing' : 'dialogue'}>
+              <li key={entry.id} data-entry-id={entry.id} className={playing ? 'dialogue is-playing' : 'dialogue'}>
                 <div className="dialogue-header">
                   <h3 className="dialogue-heading">
                     <span className="dialogue-number">
@@ -313,16 +407,6 @@ export function Practice({ script, section, onUpdate }: PracticeProps) {
                         disabled={saving || !!microphone.capture}
                         onClick={() => void removeAudio(entry.id, number)}>
                         <IconTrash aria-hidden="true" />
-                      </IconButton>
-                    )}
-                    {capture?.phase === 'recording' && (
-                      <IconButton className="primary" label="録音を停止して保存" onClick={microphone.finish}>
-                        <IconPlayerStop aria-hidden="true" />
-                      </IconButton>
-                    )}
-                    {capture && capture.phase !== 'saving' && (
-                      <IconButton label="録音をキャンセル" onClick={microphone.cancel}>
-                        <IconX aria-hidden="true" />
                       </IconButton>
                     )}
                     <IconButton className="playback-action" label={track?.kind === 'speech' ? `セリフ ${number} を読み上げ` : `セリフ ${number} を再生`}
@@ -360,18 +444,7 @@ export function Practice({ script, section, onUpdate }: PracticeProps) {
                   <span className={hidden ? 'reserved-hidden' : undefined}>{entry.text}</span>
                   <span className={hidden ? 'hidden-passage' : 'hidden-passage reserved-hidden'}>セリフを非表示にしています</span>
                 </p>
-                {capture && (
-                  <p className="muted playback-note" role="status">
-                    {capture.phase === 'requesting' && 'マイクの許可を待っています…'}
-                    {capture.phase === 'recording' && '● 録音中'}
-                    {capture.phase === 'saving' && '録音を保存中…'}
-                  </p>
-                )}
               </li>
             )
-          })}
-        </ol>
-      </div>
-    </>
-  )
+          }
 }

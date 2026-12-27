@@ -13,9 +13,12 @@
     "test": "node --test tests/script-format.test.mjs"
   },
   "dependencies": {
+    "@mantine/core": "^8.3.18",
+    "@mantine/hooks": "^8.3.18",
     "@tabler/icons-react": "^3.62.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "react-virtuoso": "^4.18.28",
     "yaml": "^2.9.1"
   },
   "devDependencies": {

@@ -244,14 +244,19 @@ progress { width: min(100%, 210px); accent-color: var(--accent); }
 .playback-note { margin-top: 8px; }
 
 .script-scroll {
-  max-block-size: min(65dvh, 48rem);
-  overflow: auto;
+  height: min(65dvh, 48rem);
   scrollbar-gutter: stable;
   scroll-padding: 10px;
   background: #fffbf1;
 }
 
-.script-scroll:focus-visible {
+.script-scroll .mantine-ScrollArea-viewport { overscroll-behavior: contain; }
+.script-view-tools { display: flex; justify-content: flex-end; margin-block: 8px; }
+.full-text-toggle { min-height: 38px; }
+.active-recording { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; }
+.active-recording p { overflow-wrap: anywhere; }
+
+.script-scroll .mantine-ScrollArea-viewport:focus-visible {
   outline: 3px solid #548369;
   outline-offset: 3px;
 }
