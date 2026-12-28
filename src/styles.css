@@ -101,7 +101,6 @@ h3 { font-size: 1.1rem; }
   min-width: 0;
   padding: 0 0 24px;
   border: 0;
-  border-bottom: 1px solid var(--border);
   border-radius: 0;
   background: transparent;
 }
@@ -237,8 +236,6 @@ h3 { font-size: 1.1rem; }
 .setting-text, .stage-direction p { white-space: pre-wrap; overflow-wrap: anywhere; }
 .section-setting { margin: 12px 0; }
 .section-setting h3 { font-size: 0.9rem; }
-.character-list { margin: 8px 0 0; padding-inline-start: 20px; }
-.character-list li + li { margin-top: 6px; }
 .character-details { margin: 8px 0 0; }
 .character-detail { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); gap: 6px 16px; padding: 10px 0; }
 .character-detail + .character-detail { border-top: 1px solid var(--border); }
@@ -252,7 +249,7 @@ h3 { font-size: 1.1rem; }
 .import-page > .page-heading > .actions { margin-inline-start: auto; }
 .import-preview-scroll { flex: 1 1 0; min-height: 0; overflow: auto; overscroll-behavior: contain; }
 .import-feedback { flex: 0 0 auto; max-height: 20%; overflow: auto; overflow-wrap: anywhere; margin-bottom: 12px; }
-.import-footer { flex: 0 0 auto; width: 100%; padding-top: 12px; margin-top: 12px; border-top: 1px solid var(--border); }
+.import-footer { flex: 0 0 auto; width: 100%; padding-top: 12px; margin-top: 12px; }
 .import-preview-scroll:focus-visible, .import-feedback:focus-visible { outline: 3px solid #548369; outline-offset: -3px; }
 .import-preview-section { border-top: 1px solid var(--border); padding-top: 16px; }
 .import-preview-entry { padding: 10px 0; }

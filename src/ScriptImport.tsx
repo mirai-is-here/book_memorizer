@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { addScript, type Script, type ScriptDocument } from './library'
 import { parseScriptMarkdown } from './scriptMarkdown'
 import { formatDialogueNumber } from './scriptNumbers'
+import { CharacterDetails } from './CharacterDetails'
 
 export function ScriptImport({ onCreate }: { onCreate: (script: Script) => void }) {
   const [preview, setPreview] = useState<{ name: string; document: ScriptDocument } | null>(null)
@@ -75,13 +76,7 @@ export function ScriptImport({ onCreate }: { onCreate: (script: Script) => void 
             {!!document.characters?.length && (
               <section>
                 <h4>登場人物</h4>
-                <ul className="character-list">
-                  {document.characters.map((character) => (
-                    <li key={character.id}><strong>{character.name}</strong>
-                      {character.description && <p className="setting-text">{character.description}</p>}
-                    </li>
-                  ))}
-                </ul>
+                <CharacterDetails characters={document.characters} />
               </section>
             )}
             <h4>本文（{document.sections.length} セクション）</h4>

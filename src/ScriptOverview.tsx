@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react'
 import { isDialogue, practiceDate, updateSetting, type Script } from './library'
 import { scriptHref } from './routes'
 import { writeScriptMarkdown } from './scriptMarkdown'
+import { CharacterDetails } from './CharacterDetails'
 
 function downloadScript(script: Script) {
   const file = new Blob([writeScriptMarkdown(script)], { type: 'text/markdown;charset=utf-8' })
@@ -59,14 +60,7 @@ export function ScriptOverview({ script, onUpdate }: ScriptOverviewProps) {
         {!!script.characters?.length && (
           <section aria-labelledby="characters-title">
             <h3 id="characters-title">登場人物</h3>
-            <dl className="character-details">
-              {script.characters.map((character) => (
-                <div key={character.id} className={character.description ? 'character-detail' : 'character-detail character-name-only'}>
-                  <dt>{character.name}</dt>
-                  <dd className="muted setting-text">{character.description ?? ''}</dd>
-                </div>
-              ))}
-            </dl>
+            <CharacterDetails characters={script.characters} />
           </section>
         )}
         <form className="setting-form" onSubmit={saveSetting}>
