@@ -36,6 +36,8 @@ button, .upload-button, .button-link {
   font-weight: 700;
   line-height: 1.4;
   text-decoration: none;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 button:not(:disabled):hover, .upload-button:not(:has(:disabled)):hover, .button-link:hover {
@@ -79,22 +81,23 @@ h3 { font-size: 1.1rem; }
 
 .layout {
   display: grid;
-  grid-template-columns: minmax(185px, 245px) minmax(0, 1fr);
+  grid-template-columns: clamp(192px, 22vw, 256px) minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
   align-items: stretch;
-  gap: 24px;
+  gap: clamp(16px, 2vw, 24px);
   height: 100vh;
   height: 100dvh;
   min-height: var(--minimum-layout-height);
-  max-width: 1140px;
+  width: 100%;
+  max-width: 1280px;
   margin: 0 auto;
-  padding: 24px 28px;
+  padding: 24px clamp(12px, 2.5vw, 32px);
 }
 
 .layout-wide {
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
-  max-width: 900px;
+  max-width: 960px;
 }
 
 .panel {
@@ -124,6 +127,7 @@ h3 { font-size: 1.1rem; }
 }
 
 .page-heading { margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+.page-heading > *, .form-footer > * { min-width: 0; max-width: 100%; }
 .section-nav { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); }
 .section-nav h2 { margin-bottom: 8px; font-size: 0.95rem; }
 .section-nav .script-list { padding: 3px; }
@@ -214,6 +218,7 @@ h3 { font-size: 1.1rem; }
   outline-offset: -3px;
 }
 .workspace h2 { overflow-wrap: anywhere; }
+.library h1, .library h2 { overflow-wrap: anywhere; }
 .guidance-link { margin-top: 12px; }
 .muted { color: var(--muted); font-size: 0.85rem; }
 .reserved-hidden { visibility: hidden; }
@@ -532,11 +537,14 @@ h3 { font-size: 1.1rem; }
 @media (max-width: 680px) {
   .character-detail { grid-template-columns: minmax(0, 1fr); }
   .practice-information { height: 64px; height: clamp(64px, calc(100vh - var(--minimum-layout-height) - 16px), 160px); height: clamp(64px, calc(100dvh - var(--minimum-layout-height) - 16px), 160px); }
+}
+
+@media (max-width: 800px) {
   .layout {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, auto) minmax(0, 1fr);
-    gap: 14px;
-    padding: 12px;
+    gap: 16px;
+    padding: 16px clamp(12px, 2.5vw, 20px);
   }
   .layout.layout-wide { grid-template-rows: minmax(0, 1fr); }
   .panel { padding: 0 0 16px; }
