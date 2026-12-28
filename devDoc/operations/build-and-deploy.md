@@ -33,6 +33,10 @@ npm run test:build
 
 対応要望は [ホスティング](../request/requirements.md#ホスティング) と [サンプル台本とビルド](../request/requirements.md#サンプル台本とビルド)。設定と検査内容は [Vite 設定](../../vite.config.ts)、[書式テスト](../../tests/script-format.test.mjs)、[成果物テスト](../../tests/pages-build.test.mjs) を参照。
 
+## URL 登録の動作確認
+
+[公開用テスト台本](../../public/import-examples/public-url-demo.md) は、開発用サンプルとは別に本番ビルドにも含める。GitHub Pages ではアプリの公開パス配下の `import-examples/public-url-demo.md` を台本 URL として使う。URL 登録画面で読み込み、共有リンクから自動取得されることと、登録時に保存されることを確認する。
+
 ## GitHub Pages への公開
 
 - GitHub リポジトリの **Settings → Pages → Build and deployment** で、公開元に **GitHub Actions** を選ぶ。公開パスは Vite 設定の `/book_memorizer/` を使用する。

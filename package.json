@@ -10,7 +10,7 @@
     "build:dev": "vite build --mode development --outDir dist-dev",
     "preview": "vite preview",
     "test:build": "node --test tests/pages-build.test.mjs",
-    "test": "node --test tests/script-format.test.mjs tests/script-search.test.mjs tests/dialogue-reading.test.mjs tests/audio-files.test.mjs tests/script-deletion.test.mjs tests/deploy-pages.test.mjs"
+    "test": "node --test tests/script-format.test.mjs tests/script-search.test.mjs tests/dialogue-reading.test.mjs tests/audio-files.test.mjs tests/script-deletion.test.mjs tests/deploy-pages.test.mjs tests/script-url-import.test.mjs"
   },
   "dependencies": {
     "@mantine/core": "^8.3.18",

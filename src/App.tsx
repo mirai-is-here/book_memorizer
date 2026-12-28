@@ -262,6 +262,7 @@ export function App() {
                     </button>
                   )}
                   <a className="button-link" href="#/new">＋ 手入力で登録</a>
+                  <a className="button-link" href="#/import-url">URLから登録</a>
                   <a className="button-link primary" href="#/import">Markdownから登録</a>
                 </div>
               </div>
@@ -292,7 +293,10 @@ export function App() {
             <ScriptForm onCreate={openScript} />
           )}
           {scripts && route.page === 'import' && (
-            <ScriptImport onCreate={openScript} />
+            <ScriptImport key="file" onCreate={openScript} />
+          )}
+          {scripts && route.page === 'import-url' && (
+            <ScriptImport key="url" mode="url" onCreate={openScript} />
           )}
           {script && !sectionId && <ScriptOverview key={script.id} script={script} onUpdate={updateScript} />}
           {script && section && (

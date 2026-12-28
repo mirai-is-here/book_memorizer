@@ -1,15 +1,101 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { addScript, type Script, type ScriptDocument } from './library'
 import { parseScriptMarkdown } from './scriptMarkdown'
 import { formatDialogueNumber } from './scriptNumbers'
 import { CharacterDetails } from './CharacterDetails'
+import { createImportShareUrl, fetchScriptUrl } from './scriptUrlImport'
 
-export function ScriptImport({ onCreate }: { onCreate: (script: Script) => void }) {
+export function ScriptImport({ onCreate, mode = 'file' }: { onCreate: (script: Script) => void; mode?: 'file' | 'url' }) {
   const [preview, setPreview] = useState<{ name: string; document: ScriptDocument } | null>(null)
-  const [busy, setBusy] = useState(false)
+  const [working, setBusy] = useState(false)
+  const [urlLoading, setUrlLoading] = useState(false)
+  const busy = working || urlLoading
   const [error, setError] = useState('')
   const previewViewport = useRef<HTMLDivElement>(null)
   const fileInput = useRef<HTMLInputElement>(null)
+  const [url, setUrl] = useState(() => mode === 'url' ? new URLSearchParams(window.location.search).get('import') ?? '' : '')
+  const [shareUrl, setShareUrl] = useState('')
+  const [shareStatus, setShareStatus] = useState('')
+  const urlInput = useRef<HTMLInputElement>(null)
+  const shareInput = useRef<HTMLInputElement>(null)
+  const activeRequest = useRef<AbortController | null>(null)
+  const requestNumber = useRef(0)
+
+  function cancelLoading() {
+    requestNumber.current += 1
+    activeRequest.current?.abort()
+    activeRequest.current = null
+    setUrlLoading(false)
+  }
+
+  async function loadUrl(input: string) {
+    cancelLoading()
+    const request = requestNumber.current
+    const controller = new AbortController()
+    activeRequest.current = controller
+    setPreview(null)
+    setError('')
+    setUrlLoading(true)
+    const timeout = window.setTimeout(() => controller.abort('timeout'), 30000)
+    try {
+      const result = await fetchScriptUrl(input, controller.signal)
+      if (request === requestNumber.current && !controller.signal.aborted) {
+        setPreview({ name: result.name, document: parseScriptMarkdown(result.source) })
+      }
+    } catch (caught) {
+      if (request === requestNumber.current) {
+        setError(controller.signal.aborted
+          ? '読み込みがタイムアウトしました。時間をおいて再度お試しください。'
+          : caught instanceof Error ? caught.message : 'URLを読み込めませんでした。')
+      }
+    } finally {
+      window.clearTimeout(timeout)
+      if (request === requestNumber.current) {
+        activeRequest.current = null
+        setUrlLoading(false)
+      }
+    }
+  }
+
+  useEffect(() => {
+    if (mode === 'url') {
+      const location = new URL(window.location.href)
+      if (location.searchParams.has('import')) {
+        const initialUrl = location.searchParams.get('import') ?? ''
+        location.searchParams.delete('import')
+        location.hash = '/import-url'
+        window.history.replaceState(window.history.state, '', location)
+        void loadUrl(initialUrl)
+      }
+    }
+    return () => {
+      requestNumber.current += 1
+      activeRequest.current?.abort()
+    }
+  }, [mode])
+
+  async function copyShareLink() {
+    try {
+      const link = createImportShareUrl(url, window.location.href)
+      setShareUrl(link)
+      setError('')
+      try {
+        if (!navigator.clipboard?.writeText) throw new Error('unavailable')
+        await navigator.clipboard.writeText(link)
+        setShareStatus('共有リンクをコピーしました。')
+      } catch {
+        setShareStatus('共有リンクを選択してコピーしてください。')
+        window.requestAnimationFrame(() => { shareInput.current?.focus(); shareInput.current?.select() })
+      }
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : '共有リンクを作成できませんでした。')
+    }
+  }
+
+  function submitUrl(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!working) void loadUrl(url)
+  }
 
   useLayoutEffect(() => {
     if (previewViewport.current) previewViewport.current.scrollTop = 0
@@ -50,11 +136,11 @@ export function ScriptImport({ onCreate }: { onCreate: (script: Script) => void 
   return (
     <section className="panel import-page" aria-labelledby="import-title" aria-busy={busy}>
       <div className="page-heading">
-        <h2 id="import-title">Markdown から登録</h2>
+        <h2 id="import-title">{mode === 'url' ? 'URLから登録' : 'Markdown から登録'}</h2>
         <div className="actions">
-          <a className="button-link" href="#/" aria-disabled={busy}
-            onClick={(event) => { if (busy) event.preventDefault() }}>キャンセル</a>
-          <label className="upload-button">
+          <a className="button-link" href="#/" aria-disabled={working}
+            onClick={(event) => { if (working) event.preventDefault() }}>キャンセル</a>
+          {mode === 'file' && <label className="upload-button">
             ファイルを選ぶ
             <input ref={fileInput} type="file" accept=".md,.markdown,text/markdown" aria-label="台本の Markdown ファイル"
               disabled={busy} onChange={(event) => {
@@ -62,9 +148,36 @@ export function ScriptImport({ onCreate }: { onCreate: (script: Script) => void 
                 event.currentTarget.value = ''
                 if (file) void read(file)
               }} />
-          </label>
+          </label>}
         </div>
       </div>
+      {mode === 'url' && <div className="url-import-controls">
+        <form onSubmit={submitUrl}>
+          <label htmlFor="script-url">台本の Markdown URL</label>
+          <div className="url-import-row">
+            <input ref={urlInput} id="script-url" type="url" value={url} required disabled={working}
+              placeholder="https://example.com/script.md" autoComplete="url" aria-describedby="url-import-help"
+              onChange={(event) => {
+                cancelLoading()
+                setUrl(event.currentTarget.value)
+                setPreview(null)
+                setError('')
+                setShareUrl('')
+                setShareStatus('')
+              }} />
+            <div className="actions">
+              <button type="submit" disabled={working || !url.trim()}>{urlLoading ? '読み直す' : '読み込み'}</button>
+              {urlLoading && <button type="button" onClick={() => { cancelLoading(); urlInput.current?.focus() }}>読み込みを取り消す</button>}
+              <button type="button" disabled={working || !url.trim()} onClick={() => void copyShareLink()}>共有リンクをコピー</button>
+            </div>
+          </div>
+        </form>
+        <p className="muted" id="url-import-help">公開された HTTP(S) の Markdown を指定してください。別サイトからの読み込みには配信元の CORS 設定が必要です。</p>
+        {shareUrl && <div className="url-share-link"><label htmlFor="import-share-url">共有リンク</label>
+          <input ref={shareInput} id="import-share-url" value={shareUrl} readOnly onFocus={(event) => event.currentTarget.select()} />
+        </div>}
+        {shareStatus && <p className="muted" role="status">{shareStatus}</p>}
+      </div>}
       {error && <p className="error import-feedback" role="alert" tabIndex={0}>{error}</p>}
       <div ref={previewViewport} className="import-preview-scroll" role={preview ? 'region' : undefined}
         aria-label={preview ? '読み込んだ台本のプレビュー' : undefined} tabIndex={preview ? 0 : undefined}>
@@ -97,13 +210,14 @@ export function ScriptImport({ onCreate }: { onCreate: (script: Script) => void 
             ))}
           </div>
         )}
-        {busy && !preview && <p className="muted" role="status">ファイルを読み込んでいます…</p>}
+        {busy && !preview && <p className="muted" role="status">{mode === 'url' ? 'URLを読み込んでいます…' : 'ファイルを読み込んでいます…'}</p>}
       </div>
       {preview && <div className="actions decision-actions import-footer">
         <button type="button" disabled={busy} onClick={() => {
           setPreview(null)
           setError('')
           fileInput.current?.focus()
+          urlInput.current?.focus()
         }}>選択を取り消す</button>
         <button className="primary" type="button" disabled={busy} onClick={() => void register()}>
           {busy ? '保存中…' : '内容を確認して登録'}

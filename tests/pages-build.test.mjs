@@ -33,3 +33,10 @@ test('the Pages artifacts exclude the development sample and its button', async 
     assert.ok(!artifact.includes('長文表示確認用台本を開く'), `Layout sample button leaked into ${entry.name}`)
   }
 })
+
+test('the intentionally public URL import fixture is available in production Pages artifacts', async () => {
+  const path = 'import-examples/public-url-demo.md'
+  const source = await readFile(new URL(`../public/${path}`, import.meta.url), 'utf8')
+  assert.equal(await readFile(new URL(`../dist/${path}`, import.meta.url), 'utf8'), source)
+  assert.ok(source.includes('公開URLテスト・星のポスト'))
+})

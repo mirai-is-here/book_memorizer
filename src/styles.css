@@ -267,6 +267,13 @@ h3 { font-size: 1.1rem; }
 .workspace > .import-page { display: flex; flex-direction: column; min-height: 0; padding-bottom: 0; }
 .import-page > .page-heading { flex: 0 0 auto; }
 .import-page > .page-heading > .actions { margin-inline-start: auto; }
+.url-import-controls { flex: 0 0 auto; min-width: 0; margin-bottom: 12px; display: grid; gap: 8px; }
+.url-import-controls form, .url-share-link { display: grid; min-width: 0; gap: 6px; }
+.url-import-controls label { font-size: 0.9rem; font-weight: 600; }
+.url-import-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.url-import-controls input { width: 100%; min-width: 0; min-height: 44px; border: 1px solid #bdc9bf; border-radius: 8px; padding: 8px 11px; background: var(--page-background); color: inherit; }
+.url-import-row > input { flex: 1 1 280px; }
+.url-import-row > .actions { margin-inline-start: auto; }
 .import-preview-scroll { flex: 1 1 0; min-height: 0; overflow: auto; overscroll-behavior: contain; }
 .import-feedback { flex: 0 0 auto; max-height: 20%; overflow: auto; overflow-wrap: anywhere; margin-bottom: 12px; }
 .import-footer { flex: 0 0 auto; width: 100%; padding-top: 12px; margin-top: 12px; }
