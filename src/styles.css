@@ -256,6 +256,11 @@ h3 { font-size: 1.1rem; }
 .character-detail + .character-detail { border-top: 1px solid var(--border); }
 .character-detail dt { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
 .character-detail dd { min-width: 0; margin: 0; }
+.character-disclosure { width: 100%; min-height: 44px; justify-content: space-between; gap: 8px; padding: 4px 3px; border-color: transparent; border-radius: 4px; text-align: start; font: inherit; color: inherit; }
+.character-disclosure > span { min-width: 0; overflow-wrap: anywhere; }
+.character-disclosure > svg { flex: 0 0 auto; transition: transform 120ms ease; }
+.character-disclosure[aria-expanded="false"] > svg { transform: rotate(-90deg); }
+.character-detail dd[hidden] { display: none; }
 .character-name-only { grid-template-columns: minmax(0, 1fr); }
 .character-name-only dd { display: none; }
 .import-preview { display: grid; gap: 8px; overflow-wrap: anywhere; }
