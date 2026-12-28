@@ -34,9 +34,13 @@ test('the Pages artifacts exclude the development sample and its button', async 
   }
 })
 
-test('the intentionally public URL import fixture is available in production Pages artifacts', async () => {
-  const path = 'import-examples/public-url-demo.md'
-  const source = await readFile(new URL(`../public/${path}`, import.meta.url), 'utf8')
-  assert.equal(await readFile(new URL(`../dist/${path}`, import.meta.url), 'utf8'), source)
-  assert.ok(source.includes('公開URLテスト・星のポスト'))
+test('the repository-only URL import fixture is excluded from production Pages artifacts', async () => {
+  const source = await readFile(new URL('../examples/url-import/public-url-demo.md', import.meta.url), 'utf8')
+  const marker = '公開URLテスト・星のポスト'
+  assert.ok(source.includes(marker))
+  const entries = await readdir(new URL('../dist/', import.meta.url), { recursive: true, withFileTypes: true })
+  for (const entry of entries.filter((item) => item.isFile())) {
+    assert.notEqual(entry.name, 'public-url-demo.md')
+    assert.ok(!(await readFile(join(entry.parentPath, entry.name), 'utf8')).includes(marker), `URL fixture leaked into ${entry.name}`)
+  }
 })

@@ -35,7 +35,7 @@ npm run test:build
 
 ## URL 登録の動作確認
 
-[公開用テスト台本](../../public/import-examples/public-url-demo.md) は、開発用サンプルとは別に本番ビルドにも含める。GitHub Pages ではアプリの公開パス配下の `import-examples/public-url-demo.md` を台本 URL として使う。URL 登録画面で読み込み、共有リンクから自動取得されることと、登録時に保存されることを確認する。
+URL 登録画面に [テスト台本の raw URL](https://raw.githubusercontent.com/mirai-is-here/book_memorizer/master/examples/url-import/public-url-demo.md) を入力する。GitHub リポジトリの `master` から直接取得し、共有リンクから自動取得されることと、登録時に保存されることを確認する。テスト用の [Markdown 原本](../../examples/url-import/public-url-demo.md) は Pages の配信物に含めない。
 
 ## GitHub Pages への公開
 

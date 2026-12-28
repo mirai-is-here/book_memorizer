@@ -34,11 +34,14 @@ test('shared imports take precedence over any hash while ordinary URL routes rem
   } finally { globalThis.window = previous }
 })
 
-test('the public test document fetches with no credentials/referrer and passes the existing parser', async () => {
-  const source = await readFile(new URL('../public/import-examples/public-url-demo.md', import.meta.url), 'utf8')
+test('the repository test document fetches with no credentials/referrer and passes the existing parser', async () => {
+  const source = await readFile(new URL('../examples/url-import/public-url-demo.md', import.meta.url), 'utf8')
+  const rawUrl = 'https://raw.githubusercontent.com/mirai-is-here/book_memorizer/master/examples/url-import/public-url-demo.md'
+  const shareUrl = createImportShareUrl(rawUrl, 'https://mirai-is-here.github.io/book_memorizer/')
+  assert.equal(new URL(shareUrl).searchParams.get('import'), rawUrl)
   const controller = new AbortController()
-  const result = await fetchScriptUrl('https://example.org/test.md', controller.signal, async (url, options) => {
-    assert.equal(url, 'https://example.org/test.md')
+  const result = await fetchScriptUrl(rawUrl, controller.signal, async (url, options) => {
+    assert.equal(url, rawUrl)
     assert.equal(options.credentials, 'omit')
     assert.equal(options.referrerPolicy, 'no-referrer')
     assert.equal(options.signal, controller.signal)

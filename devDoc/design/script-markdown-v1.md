@@ -8,6 +8,8 @@
 
 台本を直接取得できる公開 HTTP(S) URL を指定してください。認証不要の UTF-8 ファイルが対象で、上限は5 MiBです。アプリが HTTPS で配信されている場合は、台本にも HTTPS の URL を使ってください。他のサイトから読み込む場合は、台本の配信元が CORS でアプリからの取得を許可している必要があります。
 
+動作確認には [公開テスト台本の raw URL](https://raw.githubusercontent.com/mirai-is-here/book_memorizer/master/examples/url-import/public-url-demo.md) を使えます。
+
 ## 完全な記述例
 
 架空の短い台本です。コードブロックの内側を UTF-8 の `.md` ファイルとして保存できます。

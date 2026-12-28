@@ -1,7 +1,7 @@
 ---
 format: book-memorizer/v1
 title: 公開URLテスト・星のポスト
-setting: URL読み込みと共有リンクの動作確認用に作成した架空の短い台本です。公開テスト用として本番サイトにも配信します。
+setting: URL読み込みと共有リンクの動作確認用に作成した架空の短い台本です。公開リポジトリの raw URL から読み込み、Pages の配信ファイルには含めません。
 characters:
   - id: hikari
     name: ヒカリ
