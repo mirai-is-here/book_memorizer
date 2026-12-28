@@ -456,7 +456,7 @@ export function Practice({ script, section, onUpdate }: PracticeProps) {
           </div>
         </div>
       </div>
-      <ScrollArea className="script-scroll" type="auto" viewportRef={setViewport}
+      <ScrollArea className="script-scroll" type="auto" scrollbarSize={8} viewportRef={setViewport}
         viewportProps={{ role: 'region', 'aria-label': `${section.title}の台本本文`, tabIndex: 0 }}>
         {viewport && (
           <Virtuoso ref={virtualizer} data={section.entries} customScrollParent={viewport} useWindowScroll={false}

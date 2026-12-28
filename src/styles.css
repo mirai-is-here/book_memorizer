@@ -16,6 +16,18 @@
 
 * { box-sizing: border-box; }
 
+/* Keep native scrolling available; older WebKit uses the fallback below. */
+* { scrollbar-width: thin; scrollbar-color: #87938b transparent; }
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #87938b; border: 2px solid var(--page-background); border-radius: 8px; }
+@media (forced-colors: active), (pointer: coarse) {
+  * { scrollbar-width: auto; scrollbar-color: auto; }
+  ::-webkit-scrollbar { width: auto; height: auto; }
+  ::-webkit-scrollbar-thumb { background: revert; border: revert; }
+  .script-scroll { --scrollarea-scrollbar-size: 12px !important; }
+}
+
 html, body, #root { min-height: 100%; }
 body { margin: 0; }
 h1, h2, h3, p { margin: 0; }
@@ -89,15 +101,13 @@ h3 { font-size: 1.1rem; }
   height: 100dvh;
   min-height: var(--minimum-layout-height);
   width: 100%;
-  max-width: 1280px;
-  margin: 0 auto;
-  padding: 24px clamp(12px, 2.5vw, 32px);
+  margin: 0;
+  padding: 24px clamp(8px, 1vw, 16px) 24px clamp(16px, 3vw, 48px);
 }
 
 .layout-wide {
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
-  max-width: 960px;
 }
 
 .panel {
@@ -400,7 +410,7 @@ h3 { font-size: 1.1rem; }
 }
 
 .script-page {
-  --paper-inset: clamp(14px, 4vw, 44px);
+  --paper-inset: clamp(12px, 2vw, 24px);
   --script-font: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif CJK JP", serif;
   margin: 0;
   padding: 8px var(--paper-inset);
@@ -544,7 +554,7 @@ h3 { font-size: 1.1rem; }
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, auto) minmax(0, 1fr);
     gap: 16px;
-    padding: 16px clamp(12px, 2.5vw, 20px);
+    padding: 16px 8px 16px clamp(12px, 2.5vw, 20px);
   }
   .layout.layout-wide { grid-template-rows: minmax(0, 1fr); }
   .panel { padding: 0 0 16px; }
