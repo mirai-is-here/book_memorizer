@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { IconTrash } from '@tabler/icons-react'
+import { IconMenu2, IconTrash } from '@tabler/icons-react'
 import { Drawer, Modal } from '@mantine/core'
 import { useMediaQuery } from '@mantine/hooks'
 import { ScriptNavigation } from './ScriptNavigation'
@@ -217,10 +217,12 @@ export function App() {
 
         <div className={script && section ? 'workspace workspace-practice'
           : script && !sectionId ? 'workspace workspace-overview' : 'workspace'}>
-          {script && compact && (section || !sectionId) && <div className="mobile-section-navigation">
-            <button type="button" aria-haspopup="dialog" aria-expanded={navigationOpen}
-              aria-controls="section-navigation-drawer-body" onClick={() => setNavigationOpen(true)}>セクション一覧</button>
-            {section && <a href={scriptHref(script.id)} className="button-link">台本概要</a>}
+          {script && compact && <div className="mobile-section-navigation">
+            <button className="mobile-navigation-trigger" type="button" aria-label="台本ナビゲーションを開く"
+              aria-haspopup="dialog" aria-expanded={navigationOpen}
+              aria-controls="section-navigation-drawer-body" onClick={() => setNavigationOpen(true)}>
+              <IconMenu2 aria-hidden="true" />
+            </button>
           </div>}
           {error && <p className="panel error" role="alert">{error}</p>}
           {!scripts && !error && <p className="panel page-scroll" role="status">台本を読み込んでいます…</p>}
@@ -288,9 +290,9 @@ export function App() {
           )}
         </div>
         {script && compact && <Drawer opened={navigationOpen} onClose={() => setNavigationOpen(false)}
-          id="section-navigation-drawer" title="セクション一覧" position="left" size="min(340px, 100vw)"
+          id="section-navigation-drawer" title="台本ナビゲーション" position="left" size="min(340px, 100vw)"
           classNames={{ content: 'section-navigation-drawer', header: 'section-navigation-drawer-header', body: 'section-navigation-drawer-body' }}
-          closeButtonProps={{ 'aria-label': 'セクション一覧を閉じる' }} transitionProps={{ duration: 0 }}>
+          closeButtonProps={{ 'aria-label': '台本ナビゲーションを閉じる' }} transitionProps={{ duration: 0 }}>
           <ScriptNavigation script={script} sectionId={sectionId} showHeading={false} onNavigate={() => setNavigationOpen(false)} />
         </Drawer>}
         <p className="visually-hidden" role="status" aria-live="polite">{deletionStatus}</p>

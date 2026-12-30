@@ -13,6 +13,7 @@ export function ScriptNavigation({ script, sectionId, onNavigate, showHeading = 
       <ul className="script-list">
         <li><a href="#/">← 台本一覧</a></li>
         <li><a href={scriptHref(script.id)} aria-current={!sectionId ? 'page' : undefined}>
+          <span>台本概要</span>
           <strong>{script.title}</strong>
           <progress className="script-progress" aria-label="台本の暗記進捗"
             aria-valuetext={`${memorized} / ${script.sections.length} セクション習得`}

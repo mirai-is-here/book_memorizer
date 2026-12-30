@@ -213,6 +213,8 @@ h3 { font-size: 1.1rem; }
 .workspace-practice { gap: 0; }
 .mobile-section-navigation { display: flex; flex: 0 0 auto; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
 .mobile-section-navigation > * { min-height: 44px; }
+.mobile-section-navigation .mobile-navigation-trigger { inline-size: 44px; min-inline-size: 44px; padding: 8px; }
+.mobile-navigation-trigger svg { inline-size: 24px; block-size: 24px; }
 .section-navigation-drawer { display: flex; flex-direction: column; height: 100vh; height: 100dvh; max-height: 100vh; max-height: 100dvh; }
 .section-navigation-drawer-header { flex: 0 0 auto; }
 .section-navigation-drawer-body { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
