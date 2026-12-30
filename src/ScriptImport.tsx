@@ -17,6 +17,7 @@ export function ScriptImport({ onCreate, mode = 'file' }: { onCreate: (script: S
   const [shareUrl, setShareUrl] = useState('')
   const [shareStatus, setShareStatus] = useState('')
   const urlInput = useRef<HTMLInputElement>(null)
+  const refocusUrlAfterCancel = useRef(false)
   const shareInput = useRef<HTMLInputElement>(null)
   const activeRequest = useRef<AbortController | null>(null)
   const requestNumber = useRef(0)
@@ -27,6 +28,18 @@ export function ScriptImport({ onCreate, mode = 'file' }: { onCreate: (script: S
     activeRequest.current = null
     setUrlLoading(false)
   }
+
+  function cancelUrlLoading() {
+    refocusUrlAfterCancel.current = true
+    cancelLoading()
+  }
+
+  useEffect(() => {
+    if (!urlLoading && refocusUrlAfterCancel.current) {
+      refocusUrlAfterCancel.current = false
+      requestAnimationFrame(() => urlInput.current?.focus())
+    }
+  }, [urlLoading])
 
   async function loadUrl(input: string) {
     cancelLoading()
@@ -94,7 +107,7 @@ export function ScriptImport({ onCreate, mode = 'file' }: { onCreate: (script: S
 
   function submitUrl(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!working) void loadUrl(url)
+    if (!busy) void loadUrl(url)
   }
 
   useLayoutEffect(() => {
@@ -155,7 +168,7 @@ export function ScriptImport({ onCreate, mode = 'file' }: { onCreate: (script: S
         <form onSubmit={submitUrl}>
           <label htmlFor="script-url">台本の Markdown URL</label>
           <div className="url-import-row">
-            <input ref={urlInput} id="script-url" type="url" value={url} required disabled={working}
+            <input ref={urlInput} id="script-url" type="url" value={url} required disabled={busy}
               placeholder="https://example.com/script.md" autoComplete="url" aria-describedby="url-import-help"
               onChange={(event) => {
                 cancelLoading()
@@ -166,8 +179,8 @@ export function ScriptImport({ onCreate, mode = 'file' }: { onCreate: (script: S
                 setShareStatus('')
               }} />
             <div className="actions">
-              <button type="submit" disabled={working || !url.trim()}>{urlLoading ? '読み直す' : '読み込み'}</button>
-              {urlLoading && <button type="button" onClick={() => { cancelLoading(); urlInput.current?.focus() }}>読み込みを取り消す</button>}
+              <button type="submit" disabled={busy || !url.trim()}>{urlLoading ? '読み込み中…' : '読み込み'}</button>
+              {urlLoading && <button type="button" onClick={cancelUrlLoading}>読み込みを取り消す</button>}
               <button type="button" disabled={working || !url.trim()} onClick={() => void copyShareLink()}>共有リンクをコピー</button>
             </div>
           </div>

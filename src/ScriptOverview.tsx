@@ -71,7 +71,7 @@ export function ScriptOverview({ script, onUpdate }: ScriptOverviewProps) {
           {error && <p className="error" role="alert">{error}</p>}
           <div className="actions decision-actions">
             {saved && <span role="status" className="muted">保存しました。</span>}
-            <button disabled={saving || setting.trim() === (script.setting ?? '')}>
+            <button className="primary" disabled={saving || setting.trim() === (script.setting ?? '')}>
               {saving ? '保存中…' : 'メモを保存'}
             </button>
           </div>
@@ -92,7 +92,7 @@ export function ScriptOverview({ script, onUpdate }: ScriptOverviewProps) {
                 <a href={scriptHref(script.id, section.id)}>
                   <span className="section-link-title">
                     <span className={section.memorized ? 'memorized-status is-memorized' : 'memorized-status'}
-                      role="img" aria-label={section.memorized ? '習得済み' : '未習得'}>
+                      role="img" aria-label={section.memorized ? '覚えた' : 'まだ覚えていない'}>
                       <IconCheck aria-hidden="true" stroke={section.memorized ? 3 : 1.5} />
                     </span>
                     <strong>{section.title}</strong>

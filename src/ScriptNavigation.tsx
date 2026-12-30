@@ -15,8 +15,8 @@ export function ScriptNavigation({ script, sectionId, onNavigate, showHeading = 
         <li><a href={scriptHref(script.id)} aria-current={!sectionId ? 'page' : undefined}>
           <span>台本概要</span>
           <strong>{script.title}</strong>
-          <progress className="script-progress" aria-label="台本の暗記進捗"
-            aria-valuetext={`${memorized} / ${script.sections.length} セクション習得`}
+          <progress className="script-progress" aria-label="覚えたセクション"
+            aria-valuetext={`${memorized} / ${script.sections.length}`}
             value={memorized} max={Math.max(1, script.sections.length)} />
         </a></li>
       </ul>
@@ -29,7 +29,7 @@ export function ScriptNavigation({ script, sectionId, onNavigate, showHeading = 
           <a href={scriptHref(script.id, section.id)} aria-current={section.id === sectionId ? 'page' : undefined}>
             <span className="section-link-title">
               <span className={section.memorized ? 'memorized-status is-memorized' : 'memorized-status'}
-                role="img" aria-label={section.memorized ? '習得済み' : '未習得'}>
+                role="img" aria-label={section.memorized ? '覚えた' : 'まだ覚えていない'}>
                 <IconCheck aria-hidden="true" stroke={section.memorized ? 3 : 1.5} />
               </span><strong>{section.title}</strong>
             </span>

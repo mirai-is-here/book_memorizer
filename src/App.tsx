@@ -49,7 +49,12 @@ function ScriptForm({ onCreate }: ScriptFormProps) {
 
   return (
     <section className="panel editor page-scroll" aria-labelledby="editor-title" tabIndex={0}>
-      <h2 id="editor-title">新しい台本</h2>
+      <div className="page-heading">
+        <h2 id="editor-title">新しい台本</h2>
+        <div className="actions">
+          <a className="button-link" href="#/">キャンセル</a>
+        </div>
+      </div>
       <p className="muted" id="script-format">
         セクションは「## 見出し」で区切ります。セリフは1行ずつ「役名：セリフ」、ト書きは「（動きや場面の説明）」と入力してください。
       </p>
@@ -71,7 +76,6 @@ function ScriptForm({ onCreate }: ScriptFormProps) {
             {sections.length} セクション ・ セリフ {dialogueCount} 件 ・ ト書き {entries.length - dialogueCount} 件
           </span>
           <div className="actions decision-actions">
-            <a className="button-link" href="#/">キャンセル</a>
             <button className="primary" type="submit" disabled={saving || !title.trim() || !sections.length}>
               {saving ? '保存中…' : '登録'}
             </button>
@@ -228,8 +232,10 @@ export function App() {
           {!scripts && !error && <p className="panel page-scroll" role="status">台本を読み込んでいます…</p>}
           {scripts && missing && (
             <section className="panel page-scroll" tabIndex={0}>
-              <h2>台本またはセクションが見つかりません</h2>
-              <a className="button-link guidance-link" href="#/">台本一覧に戻る</a>
+              <h2>{script && sectionId ? 'セクションが見つかりません' : '台本またはセクションが見つかりません'}</h2>
+              {script && sectionId
+                ? <a className="button-link guidance-link" href={scriptHref(script.id)}>台本概要に戻る</a>
+                : <a className="button-link guidance-link" href="#/">台本一覧に戻る</a>}
             </section>
           )}
           {scripts && route.page === 'library' && (
@@ -258,7 +264,7 @@ export function App() {
                     <li key={item.id} className="library-script-row">
                       <a href={scriptHref(item.id)}>
                         <strong>{item.title}</strong>
-                        <span>{item.sections.length} セクション ・ {item.sections.filter(({ memorized }) => memorized).length} セクション習得</span>
+                        <span>覚えたセクション {item.sections.filter(({ memorized }) => memorized).length} / {item.sections.length}</span>
                       </a>
                       <IconButton label="台本を削除" aria-label={`台本「${item.title}」を削除`}
                         data-script-delete={item.id} onClick={(event) => {
