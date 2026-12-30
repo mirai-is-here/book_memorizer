@@ -208,8 +208,8 @@ export function App() {
   }
 
   return (
-    <main className={`${script ? 'layout' : 'layout layout-wide'}${section ? ' layout-practice' : ''}`}>
-        {script && !(section && compact) && (
+    <main className={`${script ? 'layout' : 'layout layout-wide'}${section ? ' layout-practice' : ''}${script && !sectionId ? ' layout-overview' : ''}`}>
+        {script && !compact && (
           <aside className="panel library" aria-label="台本内のナビゲーション" tabIndex={0}>
             <ScriptNavigation script={script} sectionId={sectionId} />
           </aside>
@@ -217,10 +217,10 @@ export function App() {
 
         <div className={script && section ? 'workspace workspace-practice'
           : script && !sectionId ? 'workspace workspace-overview' : 'workspace'}>
-          {section && compact && <div className="mobile-section-navigation">
+          {script && compact && (section || !sectionId) && <div className="mobile-section-navigation">
             <button type="button" aria-haspopup="dialog" aria-expanded={navigationOpen}
               aria-controls="section-navigation-drawer-body" onClick={() => setNavigationOpen(true)}>セクション一覧</button>
-            <a href={scriptHref(script!.id)} className="button-link">台本概要</a>
+            {section && <a href={scriptHref(script.id)} className="button-link">台本概要</a>}
           </div>}
           {error && <p className="panel error" role="alert">{error}</p>}
           {!scripts && !error && <p className="panel page-scroll" role="status">台本を読み込んでいます…</p>}
@@ -287,7 +287,7 @@ export function App() {
             <Practice key={`${script.id}:${section.id}`} script={script} section={section} onUpdate={updateScript} compact={compact} />
           )}
         </div>
-        {script && section && compact && <Drawer opened={navigationOpen} onClose={() => setNavigationOpen(false)}
+        {script && compact && <Drawer opened={navigationOpen} onClose={() => setNavigationOpen(false)}
           id="section-navigation-drawer" title="セクション一覧" position="left" size="min(340px, 100vw)"
           classNames={{ content: 'section-navigation-drawer', header: 'section-navigation-drawer-header', body: 'section-navigation-drawer-body' }}
           closeButtonProps={{ 'aria-label': 'セクション一覧を閉じる' }} transitionProps={{ duration: 0 }}>

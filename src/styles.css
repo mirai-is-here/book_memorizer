@@ -576,6 +576,7 @@ h3 { font-size: 1.1rem; }
   }
   .layout.layout-wide { grid-template-rows: minmax(0, 1fr); }
   .layout.layout-practice { grid-template-rows: minmax(0, 1fr); }
+  .layout.layout-overview { grid-template-rows: minmax(0, 1fr); }
   .layout-practice .practice-heading { padding-bottom: 8px; }
   .layout-practice .practice-heading-row h2 { font-size: 1.3rem; }
   .layout-practice .script-toolbar { flex-wrap: wrap; gap: 8px; margin-block: 8px; }
