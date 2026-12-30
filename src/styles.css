@@ -119,6 +119,8 @@ h3 { font-size: 1.1rem; }
 }
 
 .library {
+  display: flex;
+  flex-direction: column;
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -140,7 +142,18 @@ h3 { font-size: 1.1rem; }
 .page-heading > *, .form-footer > * { min-width: 0; max-width: 100%; }
 .section-nav { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); }
 .section-nav h2 { margin-bottom: 8px; font-size: 0.95rem; }
-.section-nav .script-list { padding: 3px; }
+.library > nav:first-child { flex: 0 0 auto; }
+.library > .section-nav,
+.section-navigation-drawer-body > .section-nav {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+.section-navigation-drawer-body { display: flex; flex-direction: column; }
+.section-navigation-drawer-body > nav:first-child { flex: 0 0 auto; }
+.section-nav .script-list { flex: 1 1 0; min-height: 0; align-content: start; overflow-y: auto; overscroll-behavior: contain; padding: 3px; }
 
 .script-list {
   display: grid;
