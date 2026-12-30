@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { IconCheck, IconTrash } from '@tabler/icons-react'
-import { Modal } from '@mantine/core'
+import { IconTrash } from '@tabler/icons-react'
+import { Drawer, Modal } from '@mantine/core'
+import { useMediaQuery } from '@mantine/hooks'
+import { ScriptNavigation } from './ScriptNavigation'
 import { addScript, deleteScript, listScripts, parseScript, type Script } from './library'
 import { IconButton } from './IconAction'
 import { Practice } from './Practice'
@@ -83,6 +85,15 @@ function ScriptForm({ onCreate }: ScriptFormProps) {
 export function App() {
   const [scripts, setScripts] = useState<Script[] | null>(null)
   const [route, setRoute] = useState(readRoute)
+  const compact = useMediaQuery('(max-width: 800px)', undefined, { getInitialValueInEffect: false })
+  const [navigationOpen, setNavigationOpen] = useState(false)
+
+  useEffect(() => {
+    if (!compact && navigationOpen) {
+      window.requestAnimationFrame(() => document.querySelector<HTMLAnchorElement>('aside.library a[aria-current="page"]')?.focus())
+    }
+    setNavigationOpen(false)
+  }, [route, compact])
   const [openingSample, setOpeningSample] = useState(false)
   const [error, setError] = useState('')
   const [deletionTarget, setDeletionTarget] = useState<Script | null>(null)
@@ -145,7 +156,6 @@ export function App() {
   const script = route.page === 'script' ? scripts?.find(({ id }) => id === route.scriptId) : undefined
   const sectionId = route.page === 'script' ? route.sectionId : undefined
   const section = script?.sections.find(({ id }) => id === sectionId)
-  const memorizedSections = script?.sections.filter(({ memorized }) => memorized).length ?? 0
   const missing = route.page === 'missing' || (route.page === 'script' && (!script || (sectionId && !section)))
 
   function updateScript(script: Script) {
@@ -198,46 +208,20 @@ export function App() {
   }
 
   return (
-    <main className={script ? 'layout' : 'layout layout-wide'}>
-        {script && (
+    <main className={`${script ? 'layout' : 'layout layout-wide'}${section ? ' layout-practice' : ''}`}>
+        {script && !(section && compact) && (
           <aside className="panel library" aria-label="台本内のナビゲーション" tabIndex={0}>
-            <nav aria-label="台本">
-              <ul className="script-list">
-                <li><a href="#/">← 台本一覧</a></li>
-                <li>
-                  <a href={scriptHref(script.id)} aria-current={!sectionId ? 'page' : undefined}>
-                    <strong>{script.title}</strong>
-                    <progress className="script-progress" aria-label="台本の暗記進捗"
-                      aria-valuetext={`${memorizedSections} / ${script.sections.length} セクション習得`}
-                      value={memorizedSections}
-                      max={Math.max(1, script.sections.length)} />
-                  </a>
-                </li>
-              </ul>
-            </nav>
-            <nav aria-labelledby="sections-title" className="section-nav">
-              <h2 id="sections-title">セクション一覧</h2>
-              <ul className="script-list">
-                {script.sections.map((item) => (
-                  <li key={item.id}>
-                    <a href={scriptHref(script.id, item.id)} aria-current={item.id === sectionId ? 'page' : undefined}>
-                      <span className="section-link-title">
-                        <span className={item.memorized ? 'memorized-status is-memorized' : 'memorized-status'}
-                          role="img" aria-label={item.memorized ? '習得済み' : '未習得'}>
-                          <IconCheck aria-hidden="true" stroke={item.memorized ? 3 : 1.5} />
-                        </span>
-                        <strong>{item.title}</strong>
-                      </span>
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </nav>
+            <ScriptNavigation script={script} sectionId={sectionId} />
           </aside>
         )}
 
         <div className={script && section ? 'workspace workspace-practice'
           : script && !sectionId ? 'workspace workspace-overview' : 'workspace'}>
+          {section && compact && <div className="mobile-section-navigation">
+            <button type="button" aria-haspopup="dialog" aria-expanded={navigationOpen}
+              aria-controls="section-navigation-drawer-body" onClick={() => setNavigationOpen(true)}>セクション一覧</button>
+            <a href={scriptHref(script!.id)} className="button-link">台本概要</a>
+          </div>}
           {error && <p className="panel error" role="alert">{error}</p>}
           {!scripts && !error && <p className="panel page-scroll" role="status">台本を読み込んでいます…</p>}
           {scripts && missing && (
@@ -300,9 +284,15 @@ export function App() {
           )}
           {script && !sectionId && <ScriptOverview key={script.id} script={script} onUpdate={updateScript} />}
           {script && section && (
-            <Practice key={`${script.id}:${section.id}`} script={script} section={section} onUpdate={updateScript} />
+            <Practice key={`${script.id}:${section.id}`} script={script} section={section} onUpdate={updateScript} compact={compact} />
           )}
         </div>
+        {script && section && compact && <Drawer opened={navigationOpen} onClose={() => setNavigationOpen(false)}
+          id="section-navigation-drawer" title="セクション一覧" position="left" size="min(340px, 100vw)"
+          classNames={{ content: 'section-navigation-drawer', header: 'section-navigation-drawer-header', body: 'section-navigation-drawer-body' }}
+          closeButtonProps={{ 'aria-label': 'セクション一覧を閉じる' }} transitionProps={{ duration: 0 }}>
+          <ScriptNavigation script={script} sectionId={sectionId} showHeading={false} onNavigate={() => setNavigationOpen(false)} />
+        </Drawer>}
         <p className="visually-hidden" role="status" aria-live="polite">{deletionStatus}</p>
         <Modal opened={!!deletionTarget && route.page === 'library'} onClose={closeDeletion} title="台本を削除"
           returnFocus={false} closeOnEscape={!deleting} closeOnClickOutside={false} withCloseButton={!deleting}

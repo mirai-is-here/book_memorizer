@@ -50,15 +50,16 @@ interface PracticeProps {
   script: Script
   section: Section
   onUpdate: (script: Script) => void
+  compact?: boolean
 }
 
-export function Practice({ script, section, onUpdate }: PracticeProps) {
+export function Practice({ script, section, onUpdate, compact = false }: PracticeProps) {
   // Recording keys stay the same when a learning record is updated.
   const [originalDialogues] = useState(() => section.entries.filter(isDialogue))
   const [recordings, setRecordings] = useState<Map<string, File> | null>(null)
   const [saving, setSaving] = useState(false)
   const [hidden, setHidden] = useState(false)
-  const [informationExpanded, setInformationExpanded] = useState(true)
+  const [informationExpanded, setInformationExpanded] = useState(() => !compact)
   const [error, setError] = useState('')
   const [readingEditor, setReadingEditor] = useState<{ id: string; sectionId: string; number: string; text: string; reading: string } | null>(null)
   const [readingError, setReadingError] = useState('')
