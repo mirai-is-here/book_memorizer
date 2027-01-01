@@ -51,6 +51,20 @@ export interface Section extends PracticeRecord {
   title: string
   setting?: string
   entries: ScriptEntry[]
+  practiceHistory?: PracticeHistoryRecord[]
+  practiceBaseline?: PracticeBaseline
+}
+
+export interface PracticeHistoryRecord {
+  id: string
+  recordedAt: number
+  scriptId: string
+  sectionId: string
+}
+
+export interface PracticeBaseline {
+  practiceCount: number
+  lastPracticedAt: number | null
 }
 
 export interface Script {
@@ -148,8 +162,21 @@ export function parseScript(text: string): DraftSection[] {
   return sections
 }
 
-function normalizeScript(stored: StoredScript, sampleSections?: DraftSection[]): Script {
-  if ('formatVersion' in stored) return stored
+export function normalizeScript(stored: StoredScript, sampleSections?: DraftSection[]): Script {
+  if ('formatVersion' in stored) {
+    return { ...stored, sections: stored.sections.map((section) => {
+      if (section.practiceBaseline && section.practiceHistory) return section
+      const history = section.practiceHistory ?? []
+      return {
+        ...section,
+        practiceHistory: history,
+        practiceBaseline: section.practiceBaseline ?? {
+          practiceCount: Math.max(0, section.practiceCount - history.length),
+          lastPracticedAt: section.lastPracticedAt,
+        },
+      }
+    }) }
+  }
 
   const entries = stored.sections
   const sampleEntries = sampleSections?.flatMap((section) => section.entries)
@@ -178,6 +205,11 @@ function normalizeScript(stored: StoredScript, sampleSections?: DraftSection[]):
       practiceCount: dialogues.reduce((count, entry) => count + entry.practiceCount, 0),
       lastPracticedAt: latest || null,
       memorized: dialogues.length > 0 && dialogues.every((entry) => entry.memorized),
+      practiceHistory: [],
+      practiceBaseline: {
+        practiceCount: dialogues.reduce((count, entry) => count + entry.practiceCount, 0),
+        lastPracticedAt: latest || null,
+      },
     }
   })
   return { ...stored, formatVersion: 2, sections }
@@ -234,6 +266,8 @@ export async function addScript(
       practiceCount: 0,
       lastPracticedAt: null,
       memorized: false,
+      practiceHistory: [],
+      practiceBaseline: { practiceCount: 0, lastPracticedAt: null },
     })),
   }
   const database = await openDatabase()
@@ -295,11 +329,36 @@ export function updateSection(
     const section = script.sections.find(({ id }) => id === sectionId)
     if (!section) return false
     if (action === 'practice') {
-      section.practiceCount += 1
-      section.lastPracticedAt = Date.now()
+      const recordedAt = Date.now()
+      section.practiceHistory ??= []
+      section.practiceBaseline ??= { practiceCount: section.practiceCount, lastPracticedAt: section.lastPracticedAt }
+      section.practiceHistory.push({ id: crypto.randomUUID(), recordedAt, scriptId, sectionId })
+      refreshPracticeSummary(section)
     } else {
       section.memorized = !section.memorized
     }
+    return true
+  })
+}
+
+function refreshPracticeSummary(section: Section): void {
+  const records = section.practiceHistory ?? []
+  const latestRecord = records.reduce((latest, record) => Math.max(latest, record.recordedAt), 0)
+  const baseline = section.practiceBaseline ?? { practiceCount: 0, lastPracticedAt: null }
+  section.practiceCount = baseline.practiceCount + records.length
+  section.lastPracticedAt = Math.max(baseline.lastPracticedAt ?? 0, latestRecord) || null
+}
+
+export function deletePracticeRecord(scriptId: string, sectionId: string, recordId: string): Promise<Script> {
+  return updateScript(scriptId, (script) => {
+    const section = script.sections.find(({ id }) => id === sectionId)
+    if (!section) return false
+    section.practiceHistory ??= []
+    section.practiceBaseline ??= { practiceCount: section.practiceCount, lastPracticedAt: section.lastPracticedAt }
+    const remaining = section.practiceHistory.filter(({ id }) => id !== recordId)
+    if (remaining.length === section.practiceHistory.length) return false
+    section.practiceHistory = remaining
+    refreshPracticeSummary(section)
     return true
   })
 }

@@ -6,6 +6,7 @@ import { ScriptNavigation } from './ScriptNavigation'
 import { addScript, deleteScript, listScripts, parseScript, type Script } from './library'
 import { IconButton } from './IconAction'
 import { Practice } from './Practice'
+import { PracticeHistory } from './PracticeHistory'
 import { ScriptOverview } from './ScriptOverview'
 import { ScriptImport } from './ScriptImport'
 import { parseScriptMarkdown } from './scriptMarkdown'
@@ -157,10 +158,10 @@ export function App() {
     return () => { active = false }
   }, [])
 
-  const script = route.page === 'script' ? scripts?.find(({ id }) => id === route.scriptId) : undefined
+  const script = route.page === 'script' || route.page === 'history' ? scripts?.find(({ id }) => id === route.scriptId) : undefined
   const sectionId = route.page === 'script' ? route.sectionId : undefined
   const section = script?.sections.find(({ id }) => id === sectionId)
-  const missing = route.page === 'missing' || (route.page === 'script' && (!script || (sectionId && !section)))
+  const missing = route.page === 'missing' || ((route.page === 'script' || route.page === 'history') && !script) || (route.page === 'script' && sectionId && !section)
 
   function updateScript(script: Script) {
     setScripts((items) => items?.some(({ id }) => id === script.id)
@@ -212,15 +213,15 @@ export function App() {
   }
 
   return (
-    <main className={`${script ? 'layout' : 'layout layout-wide'}${section ? ' layout-practice' : ''}${script && !sectionId ? ' layout-overview' : ''}`}>
+    <main className={`${script ? 'layout' : 'layout layout-wide'}${section ? ' layout-practice' : ''}${script && (route.page !== 'script' || !sectionId) ? ' layout-overview' : ''}`}>
         {script && !compact && (
           <aside className="panel library" aria-label="台本内のナビゲーション" tabIndex={0}>
-            <ScriptNavigation script={script} sectionId={sectionId} />
+            <ScriptNavigation script={script} sectionId={sectionId} historyActive={route.page === 'history'} />
           </aside>
         )}
 
         <div className={script && section ? 'workspace workspace-practice'
-          : script && !sectionId ? 'workspace workspace-overview' : 'workspace'}>
+          : script && (route.page !== 'script' || !sectionId) ? 'workspace workspace-overview' : 'workspace'}>
           {script && compact && <div className="mobile-section-navigation">
             <button className="mobile-navigation-trigger" type="button" aria-label="台本ナビゲーションを開く"
               aria-haspopup="dialog" aria-expanded={navigationOpen}
@@ -290,7 +291,8 @@ export function App() {
           {scripts && route.page === 'import-url' && (
             <ScriptImport key="url" mode="url" onCreate={openScript} />
           )}
-          {script && !sectionId && <ScriptOverview key={script.id} script={script} onUpdate={updateScript} />}
+          {script && route.page === 'script' && !sectionId && <ScriptOverview key={script.id} script={script} onUpdate={updateScript} />}
+          {script && route.page === 'history' && <PracticeHistory key={`${script.id}:history`} script={script} onUpdate={updateScript} sectionId={route.sectionId} tab={route.tab} unmemorized={route.unmemorized} />}
           {script && section && (
             <Practice key={`${script.id}:${section.id}`} script={script} section={section} onUpdate={updateScript} compact={compact} />
           )}
@@ -299,7 +301,7 @@ export function App() {
           id="section-navigation-drawer" title="台本ナビゲーション" position="left" size="min(340px, 100vw)"
           classNames={{ content: 'section-navigation-drawer', header: 'section-navigation-drawer-header', body: 'section-navigation-drawer-body' }}
           closeButtonProps={{ 'aria-label': '台本ナビゲーションを閉じる' }} transitionProps={{ duration: 0 }}>
-          <ScriptNavigation script={script} sectionId={sectionId} showHeading={false} onNavigate={() => setNavigationOpen(false)} />
+          <ScriptNavigation script={script} sectionId={sectionId} historyActive={route.page === 'history'} showHeading={false} onNavigate={() => setNavigationOpen(false)} />
         </Drawer>}
         <p className="visually-hidden" role="status" aria-live="polite">{deletionStatus}</p>
         <Modal opened={!!deletionTarget && route.page === 'library'} onClose={closeDeletion} title="台本を削除"

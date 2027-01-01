@@ -8,6 +8,7 @@ import { forwardRef, useCallback, useEffect, useMemo, useRef, useState, type HTM
 import { deleteRecording, isDialogue, loadRecordings, saveRecording, updateSection, updateDialogueReading, practiceDate, type Script, type ScriptEntry, type Section } from './library'
 import { AudioRegistration } from './AudioRegistration'
 import { DialogueMenu, focusDialogueMenu } from './DialogueMenu'
+import { historyHref } from './routes'
 
 const VirtualList = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>((props, ref) => (
   <div {...props} ref={ref}
@@ -375,6 +376,7 @@ export function Practice({ script, section, onUpdate, compact = false }: Practic
               {section.lastPracticedAt !== null && ` ・ 前回 ${practiceDate.format(section.lastPracticedAt)}`}
             </p>
             <div className="actions">
+              <a className="button-link" href={historyHref(script.id, section.id)}>練習履歴</a>
               <IconButton label="練習を記録" disabled={saving} onClick={() => void record(section.id, 'practice')}>
                 <IconCalendarPlus aria-hidden="true" />
               </IconButton>

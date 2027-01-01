@@ -1,0 +1,24 @@
+.practice-history { min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.practice-history-heading { align-items: flex-end; }
+.practice-history-heading .muted { margin-bottom: 2px; font-size: .85rem; }
+.practice-history-tabs { display: flex; gap: 8px; margin: 0 0 18px; }
+.practice-history-tabs button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent-dark); }
+.practice-history-filter { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; max-width: 540px; margin-bottom: 14px; font-weight: 700; }
+.practice-history-filter select { min-width: 0; min-height: 42px; padding: 7px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: inherit; font: inherit; }
+.practice-history-check { display: flex; align-items: center; gap: 9px; min-height: 44px; margin-bottom: 8px; font-weight: 600; }
+.practice-history-check input { width: 20px; height: 20px; accent-color: var(--accent); }
+.practice-history-list { list-style: none; padding: 0; margin: 0; }
+.practice-history-row { display: flex; align-items: stretch; border-top: 1px solid var(--border); min-width: 0; }
+.practice-history-row:last-child { border-bottom: 1px solid var(--border); }
+.practice-history-row > a { display: flex; flex: 1; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; min-width: 0; padding: 12px 8px; color: inherit; text-decoration: none; overflow-wrap: anywhere; }
+.practice-history-row > a:hover { color: var(--accent); background: var(--accent-light); }
+.practice-history-row > a > span { color: var(--muted); font-size: .84rem; }
+.practice-history-row > a > span svg { vertical-align: -3px; }
+.practice-history-memorized { color: var(--accent-dark) !important; }
+.practice-history-delete { align-self: center; flex: 0 0 44px; width: 44px; min-height: 44px; padding: 8px; }
+.practice-history-empty { padding: 18px 0; color: var(--muted); }
+@media (max-width: 520px) {
+  .practice-history { padding-inline: 12px; }
+  .practice-history-filter { grid-template-columns: 1fr; gap: 5px; }
+  .practice-history-row > a { padding: 12px 5px; }
+}
